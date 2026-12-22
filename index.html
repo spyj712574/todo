@@ -168,6 +168,11 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .pre:hover{background:#dcd8f0}
 .ticket .num{width:36px;padding:2px 0}
 .num::placeholder{font-weight:500}
+.cat.drag,.chip.drag{opacity:.4}
+.cat.before{box-shadow:0 -2px 0 var(--acc)}
+.cat.after{box-shadow:0 2px 0 var(--acc)}
+.chip.before{box-shadow:-2px 0 0 var(--acc);border-radius:0}
+.chip.after{box-shadow:2px 0 0 var(--acc);border-radius:0}
 .panel.over{box-shadow:0 0 0 2px var(--acc)}
 .fixedhead{font-size:16px;letter-spacing:-.02em;margin:28px 6px 12px}
 .empties{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0 8px}
@@ -477,7 +482,7 @@ function copyItems(items, date, one) {
   change(() => fresh.forEach(t => S.todos.push({ ...t, id: uid(), date, done: false })),
     one ? `${day}로 복사했습니다.` : `${day}로 ${fresh.length}개를 복사했습니다.${skip ? ` 이미 있는 ${skip}개는 건너뛰었습니다.` : ''}`);
 }
-const canCopyTo = id => dragging() && id !== dragFrom;
+const canCopyTo = id => dragging() && id !== dragFrom && (dragId || S.todos.some(t => t.cat === dragCat && t.date === dragFrom));
 const dayDrop = id => ({
   ondragenter: e => { if (canCopyTo(id)) e.preventDefault(); },
   ondragover: e => { if (!canCopyTo(id)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; e.currentTarget.classList.add('over'); },
@@ -560,16 +565,21 @@ function panelView(date, items) {
 function catView(c, items, date) {
   const k = date === FIXED ? 'f' : '';
   // items가 null이면 빈 카테고리: 작은 칩으로 표시
-  const name = h('div', { class: 'name', role: 'button', tabindex: '0', 'data-k': k + 'c' + c.id, title: items && items.length ? '누르면 카테고리 수정, 달력으로 끌면 여기 있는 할 일 모두 복사' : '카테고리 수정', onclick: () => catDialog(c),
+  const name = h('div', { class: 'name', role: 'button', tabindex: '0', 'data-k': k + 'c' + c.id, title: items && items.length ? '누르면 카테고리 수정, 끌면 순서 변경, 달력으로 끌면 여기 있는 할 일 모두 복사' : '누르면 카테고리 수정, 끌면 순서 변경', onclick: () => catDialog(c),
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); catDialog(c); } },
-    draggable: items && items.length ? 'true' : null,
-    ondragstart: e => { dragCat = c.id; dragFrom = date; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', c.name); },
+    draggable: 'true',
+    ondragstart: e => { dragCat = c.id; dragFrom = date; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', c.name); setTimeout(() => box.classList.add('drag')); },
     ondragend: () => { dragCat = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); } }, c.name);
+  // 카테고리를 끌어왔을 때 앞에 넣을지 뒤에 넣을지: 큰 칸은 위/아래 절반, 작은 칩은 왼쪽/오른쪽 절반
+  const isAfter = e => { const q = box.getBoundingClientRect(); return items ? e.clientY > q.top + q.height / 2 : e.clientX > q.left + q.width / 2; };
   const plus = h('button', { class: 'plus', 'data-k': k + 'p' + c.id, 'aria-label': `${k ? '고정 할 일 ' : ''}${c.name}에 할 일 추가`, html: ico(PLUS, 14), onclick: () => openDraft(c.id, date) });
   const box = h(items ? 'section' : 'div', { class: items ? 'cat' : 'chip', style: `--c:${safeColor(c.color)}`,
-    ondragover: e => { if (dragId) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; box.classList.add('over'); } },
-    ondragleave: () => box.classList.remove('over'),
-    ondrop: e => { e.preventDefault(); drop(c.id, null, date); } },
+    ondragover: e => {
+      if (dragId) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; box.classList.add('over'); }
+      else if (dragCat && dragCat !== c.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const a = isAfter(e); box.classList.toggle('after', a); box.classList.toggle('before', !a); }
+    },
+    ondragleave: e => { box.classList.remove('over'); if (!box.contains(e.relatedTarget)) box.classList.remove('before', 'after'); },
+    ondrop: e => { e.preventDefault(); if (dragCat) moveCat(c.id, isAfter(e)); else drop(c.id, null, date); } },
     items ? [h('div', { class: 'cathead' }, name, plus),
       h('ul', {}, items.map(todoView)), draft && draft.cat === c.id && draft.date === date && draftView()] : [name, plus]);
   return box;
@@ -584,11 +594,20 @@ function todoView(t) {
     ondragend: () => { dragId = null; $('list').classList.remove('dragging'); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); },
     ondragover: e => { if (dragId && dragId !== t.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; li.classList.add('over'); } },
     ondragleave: () => li.classList.remove('over'),
-    ondrop: e => { e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id, t.date); } },
+    ondrop: e => { if (!dragId) return; e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id, t.date); } },
     h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': `${t.urgent ? '긴급 ' : ''}${t.ticket} ${t.title}`.trim(), html: ico(CHECK, 14), onclick: () => change(() => t.done = !t.done) }),
     // Firefox는 <button> 안에서 드래그가 시작되지 않아 div 사용
     editing ? editView(t) : h('div', { class: 'text', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(t); } }, 'data-k': 't' + t.id, title: `누르면 수정, 끌면 이동(달력에 놓으면 복사), 우클릭하면 긴급 ${t.urgent ? '해제' : '표시'}`, onclick: e => openEdit(t, !!e.target.closest('.m')) }, t.ticket && h('span', { class: 'tag' }, h('small', {}, t.ticket.slice(0, 2)), t.ticket.slice(3)), h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)));
   return li;
+}
+// 카테고리 순서는 두 박스가 함께 씀
+function moveCat(target, after) {
+  const id = dragCat; dragCat = null;
+  if (!id || id === target) return render();
+  change(() => {
+    const [c] = S.cats.splice(S.cats.findIndex(x => x.id === id), 1);
+    S.cats.splice(S.cats.findIndex(x => x.id === target) + (after ? 1 : 0), 0, c);
+  });
 }
 function drop(cat, beforeId, date) {
   const id = dragId; dragId = null; $('list').classList.remove('dragging');
