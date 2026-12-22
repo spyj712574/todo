@@ -86,7 +86,6 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .done .t{color:var(--sub)}
 .text .m{display:block;font-size:13px;color:var(--sub);white-space:pre-wrap;margin-top:1px}
 .draft{display:flex;gap:8px;padding:10px 4px 4px}
-.draft .btn{flex:none}
 .empties{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0 8px}
 .empties:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
 .chip{display:flex;align-items:center;border-radius:20px}
@@ -434,25 +433,22 @@ function commitDraft() {
 }
 function draftView() {
   const add = () => {
-    const title = draft.text.trim(); if (!title) return;
+    const title = draft.text.trim(); if (!title) { draft = null; return render(); } // 비어 있으면 취소
     const cat = draft.cat; draft.text = '';
     change(() => S.todos.push({ id: uid(), date: sel, cat, title, memo: '', done: false }));
     document.querySelector('.draft input').focus();
   };
-  const keep = e => e.preventDefault(); // 버튼을 눌러도 입력칸 포커스 유지
   return h('div', { class: 'draft', onfocusout: e => {
     // 다른 창으로 전환한 경우(포커스는 입력칸에 남음)는 저장하지 않음
     if (rendering || e.currentTarget.contains(e.relatedTarget) || !document.hasFocus()) return;
     commitDraft();
   } },
-    h('input', { 'data-k': 'draft', 'aria-label': '새 할 일', placeholder: '할 일 입력 후 Enter', value: draft.text, oninput: e => draft.text = e.target.value,
+    h('input', { 'data-k': 'draft', 'aria-label': '새 할 일', placeholder: '할 일 입력', value: draft.text, oninput: e => draft.text = e.target.value,
       onkeydown: e => {
         if (e.isComposing || e.keyCode === 229) return; // 한글 조합 중 Enter 무시
         if (e.key === 'Enter') { e.preventDefault(); add(); }
         if (e.key === 'Escape') { draft = null; render(); }
-      } }),
-    h('button', { class: 'btn main', onmousedown: keep, onclick: add }, '추가'),
-    h('button', { class: 'btn', onmousedown: keep, onclick: () => { draft = null; render(); } }, '취소'));
+      } }));
 }
 
 /* ---------- 대화상자 ---------- */
