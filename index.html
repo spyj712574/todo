@@ -49,6 +49,14 @@ aside.stick{position:sticky;top:36px}
 .pin span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;line-height:18px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pin span::first-line{font-weight:650}
 #memo{padding:0;border-radius:18px;width:min(460px,calc(100vw - 32px));overflow:visible}
+.pin.link{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 6px;background:none;box-shadow:none;--i:color-mix(in srgb,var(--d) 34%,#fff);--b:color-mix(in srgb,var(--d) 78%,#fff);cursor:pointer}
+.pin.link:hover{background:#25233a0d}
+.pin.link.moving{cursor:grabbing;background:none;box-shadow:none}
+.pin.link svg{display:block}
+.pin.link span{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;line-height:16px}
+.boardhead h2{margin-right:auto}
+.addpin{font-size:13px;font-weight:600;color:var(--sub);padding:4px 7px;border-radius:8px}
+.addpin:hover{background:var(--soft);color:var(--ink)}
 .sheet{position:relative;display:flex;flex-direction:column;height:min(480px,calc(100vh - 80px));padding:28px 26px 20px;background:var(--p);border-radius:inherit}
 
 .sheet textarea{flex:1;border:0;padding:0;background:none;resize:none;border-radius:0;font-size:16px;line-height:1.7}
@@ -70,6 +78,7 @@ aside.stick{position:sticky;top:36px}
 .sun{color:var(--red)}.sat{color:var(--blue)}
 .day{display:grid;justify-items:center;gap:3px;padding:6px 0 4px;border-radius:12px;font-size:13px}
 .day:hover{background:var(--soft)}
+.day.over{background:#e9e6fb;box-shadow:0 0 0 2px var(--acc)}
 .mark{position:relative;width:24px;height:24px;border-radius:7px;overflow:hidden;background:#f3f3f6}
 .fill{position:absolute;inset:-6px;display:grid;filter:blur(2px)} /* 경계면만 살짝 번지게. 바깥쪽은 잘려서 안 보임 */
 .n2,.n3,.n4{grid-template-columns:1fr 1fr}
@@ -100,6 +109,7 @@ button.file{font-weight:600;color:var(--acc)}button.file:hover{text-decoration:u
 .name::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
 .chip .name{color:var(--sub);font-weight:600;font-size:13.5px}
 .name{display:inline-flex;align-items:center;gap:8px;padding:4px 0;font-weight:700;font-size:14.5px;border-radius:6px}
+.name{cursor:pointer;user-select:none;-webkit-user-select:none}
 .name:hover{color:var(--acc)}
 .plus{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}
 .plus:hover{background:color-mix(in srgb,var(--c) 15%,#fff);color:var(--ink)}
@@ -124,10 +134,10 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .del{display:block;margin:6px 0 0 auto;font-size:13px;color:var(--red);font-weight:600}
 .todo.drag{opacity:.4}
 .dragging .chip:not(.over){box-shadow:0 0 0 1.5px color-mix(in srgb,var(--c) 45%,#fff)}
-.tag{display:inline-block;min-width:62px;margin-right:9px;padding:0 7px;border-radius:6px;background:color-mix(in srgb,var(--c) 80%,var(--ink));color:#fff;font-size:11.5px;font-weight:700;line-height:20px;text-align:center;letter-spacing:.02em;vertical-align:1.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tag small{font-size:inherit;font-weight:500;opacity:.85;margin-right:4px}
-@supports (color:oklch(from red l c h)){.tag{background:oklch(from var(--c) min(l,.6) c h)}}
-.done .tag{opacity:.7}
+.tag{display:inline-block;min-width:62px;margin-right:9px;padding:0 7px;border-radius:6px;background:color-mix(in srgb,var(--c) 24%,#fff);color:color-mix(in srgb,var(--c) 50%,var(--ink));font-size:11.5px;font-weight:700;line-height:20px;text-align:center;letter-spacing:.02em;vertical-align:1.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag small{font-size:inherit;font-weight:500;margin-right:4px}
+@supports (color:oklch(from red l c h)){.tag{color:oklch(from var(--c) min(l,.43) c h)}}
+.done .tag{background:color-mix(in srgb,var(--c) 14%,#fff);color:color-mix(in srgb,var(--c) 40%,#4a485e)}
 .draft,.line{display:flex;align-items:center;gap:12px;outline:0}
 .draft{padding:10px 4px 4px}
 .draft input{border:0;border-radius:0;padding:4px 0;background:none;box-shadow:none}
@@ -185,7 +195,7 @@ const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new D
 const WD = ['일','월','화','수','목','금','토'];
 
 let S = null, key = null, salt = null, iter = ITER;
-let sel = today(), view = sel.slice(0, 7), draft = null, edit = null, dragId = null, saving = Promise.resolve();
+let sel = today(), view = sel.slice(0, 7), draft = null, edit = null, dragId = null, dragCat = null, saving = Promise.resolve();
 let fh = null, fileState = 'none', lastT = 0; // 저장 파일 핸들, 상태, 마지막 저장 시각
 
 /* ---------- 티켓번호: TA 또는 TX + 숫자 네 자리 (선택) ---------- */
@@ -417,9 +427,46 @@ function change(fn, undoText) {
   fn(); save(); render();
   if (undoText) toast(undoText, () => { S = JSON.parse(before); save(); render(); });
 }
+// 할 일이나 카테고리 이름을 달력 날짜에 놓으면 그 날짜로 복사 (원본은 그대로, 복사본은 미완료)
+const dragging = () => dragId || dragCat;
+function copyTo(date) {
+  const items = S.todos.filter(t => dragCat ? t.cat === dragCat && t.date === sel : t.id === dragId), one = !dragCat;
+  dragId = dragCat = null; $('list').classList.remove('dragging');
+  if (!items.length) return render();
+  if (one || !items.some(t => t.done)) return copyItems(items, date, one);
+  render(); copyDialog(items, date); // 끝낸 할 일이 섞여 있으면 어디까지 복사할지 확인
+}
+const dayName = date => { const d = parseDay(date); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+function copyDialog(items, date) {
+  const open = items.filter(t => !t.done), cat = S.cats.find(c => c.id === items[0].cat);
+  const go = list => () => { close(); copyItems(list, date); };
+  const only = h('button', { class: 'btn main', disabled: !open.length, onclick: go(open) }, `미완료만 ${open.length}개`);
+  const all = h('button', { class: open.length ? 'btn' : 'btn main', onclick: go(items) }, `전체 ${items.length}개`);
+  dialog(`${dayName(date)}로 복사`, h('p', {}, `'${cat ? cat.name : ''}'에 끝낸 할 일이 ${items.length - open.length}개 있습니다. 어디까지 복사할까요? 전체를 복사하면 끝낸 할 일도 미완료로 들어갑니다.`),
+    h('div', { class: 'acts', style: 'margin-top:20px' }, cancelBtn(), h('span', { class: 'gap' }), all, only));
+  (open.length ? only : all).focus();
+}
+function copyItems(items, date, one) {
+  const day = dayName(date);
+  const fresh = items.filter(t => !S.todos.some(x => x.date === date && x.cat === t.cat && x.ticket === t.ticket && x.title === t.title)), skip = items.length - fresh.length;
+  if (!fresh.length) { render(); return toast(`${day}에 이미 같은 할 일이 있습니다.`); }
+  change(() => fresh.forEach(t => S.todos.push({ ...t, id: uid(), date, done: false })),
+    one ? `${day}로 복사했습니다.` : `${day}로 ${fresh.length}개를 복사했습니다.${skip ? ` 이미 있는 ${skip}개는 건너뛰었습니다.` : ''}`);
+}
+const dayDrop = id => id === sel ? {} : {
+  ondragenter: e => { if (dragging()) e.preventDefault(); },
+  ondragover: e => { if (!dragging()) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; e.currentTarget.classList.add('over'); },
+  ondragleave: e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); },
+  ondrop: e => { e.preventDefault(); if (dragging()) copyTo(id); } };
+// 끄는 중에 화살표 위에 잠시 머물면 달을 넘김
+let flipTimer;
+const flip = n => ({
+  ondragenter: () => { clearTimeout(flipTimer); if (dragging()) flipTimer = setTimeout(() => { if (dragging()) moveMonth(n); }, 600); },
+  ondragleave: e => { if (!e.currentTarget.contains(e.relatedTarget)) clearTimeout(flipTimer); } });
 function moveMonth(n) {
   const [y, m] = view.split('-').map(Number);
-  view = ymd(new Date(y, m - 1 + n, 1)).slice(0, 7); render();
+  view = ymd(new Date(y, m - 1 + n, 1)).slice(0, 7);
+  if (dragging()) renderSide(); else render(); // 끄는 중에는 목록을 다시 그리지 않음
 }
 function pick(d) { sel = d; view = d.slice(0, 7); render(); }
 
@@ -440,15 +487,15 @@ function renderSide() {
     const id = `${view}-${pad(d)}`, items = byDay[id] || [], w = new Date(y, m - 1, d).getDay();
     const left = items.filter(t => !t.done).length;
     const note = !items.length ? '할 일 없음' : left ? `${left}개 남음` : '모두 완료';
-    cells.push(h('button', { class: `day${id === sel ? ' sel' : ''}${id === now ? ' now' : ''}`, 'data-k': 'd' + id, title: note, 'aria-label': `${m}월 ${d}일, ${note}`, 'aria-pressed': String(id === sel), onclick: () => pick(id) },
+    cells.push(h('button', { class: `day${id === sel ? ' sel' : ''}${id === now ? ' now' : ''}`, 'data-k': 'd' + id, title: note, 'aria-label': `${m}월 ${d}일, ${note}`, 'aria-pressed': String(id === sel), onclick: () => pick(id), ...dayDrop(id) },
       mark(items),
       h('b', { class: w === 0 ? 'sun' : w === 6 ? 'sat' : '' }, String(d))));
   }
   $('side').replaceChildren(h('div', { class: 'card' },
     h('div', { class: 'calhead' }, h('h1', {}, `${y}년 ${m}월`),
       h('button', { class: 'today', 'data-k': 'today', onclick: () => pick(today()) }, '오늘'),
-      h('button', { class: 'icon', 'data-k': 'prev', 'aria-label': '이전 달', html: ico(LEFT), onclick: () => moveMonth(-1) }),
-      h('button', { class: 'icon', 'data-k': 'next', 'aria-label': '다음 달', html: ico(RIGHT), onclick: () => moveMonth(1) })),
+      h('button', { class: 'icon', 'data-k': 'prev', 'aria-label': '이전 달', html: ico(LEFT), onclick: () => moveMonth(-1), ...flip(-1) }),
+      h('button', { class: 'icon', 'data-k': 'next', 'aria-label': '다음 달', html: ico(RIGHT), onclick: () => moveMonth(1), ...flip(1) })),
     h('div', { class: 'cal' }, cells),
     h('div', { class: 'foot' },
       h('button', { class: 'btn', onclick: settingsDialog }, '백업 및 설정'),
@@ -474,10 +521,14 @@ function renderList() {
 }
 function catView(c, items) {
   // items가 null이면 빈 카테고리: 작은 칩으로 표시
-  const name = h('button', { class: 'name', 'data-k': 'c' + c.id, title: '카테고리 수정', onclick: () => catDialog(c) }, c.name);
+  const name = h('div', { class: 'name', role: 'button', tabindex: '0', 'data-k': 'c' + c.id, title: items && items.length ? '누르면 카테고리 수정, 달력으로 끌면 이 날의 할 일 모두 복사' : '카테고리 수정', onclick: () => catDialog(c),
+    onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); catDialog(c); } },
+    draggable: items && items.length ? 'true' : null,
+    ondragstart: e => { dragCat = c.id; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', c.name); },
+    ondragend: () => { dragCat = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); } }, c.name);
   const plus = h('button', { class: 'plus', 'data-k': 'p' + c.id, 'aria-label': `${c.name}에 할 일 추가`, html: ico(PLUS, 14), onclick: () => openDraft(c.id) });
   const box = h(items ? 'section' : 'div', { class: items ? 'cat' : 'chip', style: `--c:${safeColor(c.color)}`,
-    ondragover: e => { if (dragId) { e.preventDefault(); box.classList.add('over'); } },
+    ondragover: e => { if (dragId) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; box.classList.add('over'); } },
     ondragleave: () => box.classList.remove('over'),
     ondrop: e => { e.preventDefault(); drop(c.id, null); } },
     items ? [h('div', { class: 'cathead' }, name, plus),
@@ -490,14 +541,14 @@ function todoView(t) {
     // 우클릭: 긴급 표시/해제
     oncontextmenu: e => { if (editing) return; e.preventDefault(); change(() => t.urgent = !t.urgent); },
     draggable: editing ? null : 'true',
-    ondragstart: e => { dragId = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', `${t.ticket} ${t.title}`.trim()); setTimeout(() => { li.classList.add('drag'); $('list').classList.add('dragging'); }); },
+    ondragstart: e => { dragId = t.id; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', `${t.ticket} ${t.title}`.trim()); setTimeout(() => { li.classList.add('drag'); $('list').classList.add('dragging'); }); },
     ondragend: () => { dragId = null; $('list').classList.remove('dragging'); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); },
-    ondragover: e => { if (dragId && dragId !== t.id) { e.preventDefault(); li.classList.add('over'); } },
+    ondragover: e => { if (dragId && dragId !== t.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; li.classList.add('over'); } },
     ondragleave: () => li.classList.remove('over'),
     ondrop: e => { e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id); } },
     h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': `${t.urgent ? '긴급 ' : ''}${t.ticket} ${t.title}`.trim(), html: ico(CHECK, 14), onclick: () => change(() => t.done = !t.done) }),
     // Firefox는 <button> 안에서 드래그가 시작되지 않아 div 사용
-    editing ? editView(t) : h('div', { class: 'text', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(t); } }, 'data-k': 't' + t.id, title: `누르면 수정, 끌면 이동, 우클릭하면 긴급 ${t.urgent ? '해제' : '표시'}`, onclick: e => openEdit(t, !!e.target.closest('.m')) }, t.ticket && h('span', { class: 'tag' }, h('small', {}, t.ticket.slice(0, 2)), t.ticket.slice(3)), h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)));
+    editing ? editView(t) : h('div', { class: 'text', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(t); } }, 'data-k': 't' + t.id, title: `누르면 수정, 끌면 이동(달력에 놓으면 복사), 우클릭하면 긴급 ${t.urgent ? '해제' : '표시'}`, onclick: e => openEdit(t, !!e.target.closest('.m')) }, t.ticket && h('span', { class: 'tag' }, h('small', {}, t.ticket.slice(0, 2)), t.ticket.slice(3)), h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)));
   return li;
 }
 function drop(cat, beforeId) {
@@ -526,7 +577,7 @@ function commitDraft() {
   renderAfterClick();
 }
 function renderAfterClick() {
-  const later = () => setTimeout(() => { if (!dragId) render(); });
+  const later = () => setTimeout(() => { if (!dragging()) render(); });
   if (!pressed) return later();
   const done = () => { removeEventListener('pointerup', done); removeEventListener('pointercancel', done); later(); };
   addEventListener('pointerup', done); addEventListener('pointercancel', done);
@@ -587,22 +638,46 @@ const paperStyle = p => `--p:${paper(p)[1]};--d:${paper(p)[2]};`;
 // 위치: 가로는 0~1 비율, 세로는 픽셀. 보드는 가장 아래 메모에 맞춰 늘어나고 줄어듦
 const unit = v => Math.min(1, Math.max(0, Number(v) || 0)), row = v => Math.max(0, Number(v) || 0);
 const PIN_H = 58, ROW = 65, BOARD_MIN = 12 + ROW * 5 - (ROW - PIN_H) + 12;
+// 링크: 웃는 얼굴의 브라우저 창 아이콘. 색은 링크마다 돌아가며 바뀜
+const LINK_ICON = '<svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.500" y="4.500" width="27" height="23.500" rx="7.500" fill="var(--i)"/><path d="M10 4.500h12a7.500 7.500 0 0 1 7.500 7.500H2.500A7.500 7.500 0 0 1 10 4.500z" fill="var(--b)"/><g fill="#fff"><circle cx="9" cy="8.400" r="1.150"/><circle cx="12.600" cy="8.400" r="1.150"/></g><g fill="#25233a"><circle cx="12" cy="17.8" r="1.45"/><circle cx="20" cy="17.8" r="1.45"/></g><path d="M14.200 19.7q1.800 1.700 3.600 0" fill="none" stroke="#25233a" stroke-width="1.300" stroke-linecap="round"/><g fill="#ff8fab" fill-opacity=".6"><ellipse cx="9" cy="20.400000000000002" rx="1.700" ry="1.100"/><ellipse cx="23" cy="20.400000000000002" rx="1.700" ry="1.100"/></g></svg>';
+// http, https 주소만 허용. 앞을 생략하면 붙여줌. 잘못된 주소면 null
+function cleanUrl(v) {
+  v = String(v || '').trim(); if (!v || /\s/.test(v)) return null;
+  const full = /^https?:\/\//i.test(v); // 'intranet' 같은 사내 주소는 http://까지 적었을 때만 허용
+  if (!full) { if (/^[a-z][\w+.-]*:\/\//i.test(v)) return null; v = (/^(localhost|\d+\.\d+\.\d+\.\d+)([:/]|$)/i.test(v) ? 'http://' : 'https://') + v; }
+  try { const u = new URL(v); return /^https?:$/.test(u.protocol) && (full || u.hostname.includes('.') || u.port || u.hostname === 'localhost') ? u.href : null; } catch { return null; }
+}
+const activate = p => { if (!p.url) return openMemo(p); const u = cleanUrl(p.url); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else linkDialog(p); };
+function linkDialog(p) { // p가 없으면 새 링크
+  const url = h('input', { value: p ? p.url : '', placeholder: 'https://', inputmode: 'url', autocomplete: 'off', spellcheck: 'false' });
+  const name = h('input', { value: p ? p.text : '', placeholder: '비우면 사이트 주소로 표시', autocomplete: 'off' }), err = h('p', { class: 'err', role: 'alert' });
+  dialog(p ? '링크 수정' : '링크 붙이기', h('form', { onsubmit: e => {
+    e.preventDefault(); const u = cleanUrl(url.value);
+    if (!u) { err.textContent = '주소를 확인해 주세요. 예: https://example.com'; return url.focus(); }
+    const v = { url: u, text: name.value.trim() || new URL(u).host.replace(/^www\./, '') };
+    close(); change(() => { const q = p && pins().find(q => q.id === p.id); if (q) Object.assign(q, v); else pins().push({ ...newPin(true), ...v }); });
+  } }, field('주소', url), field('이름', name), err,
+    h('div', { class: 'acts' }, p && h('button', { type: 'button', class: 'btn danger', onclick: () => { close(); removePin(p.id, { ...p }); } }, '삭제'), h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn main' }, p ? '저장' : '붙이기'))));
+  url.focus();
+}
 const boardHeight = () => Math.max(BOARD_MIN, ...pins().map(p => row(p.y) + PIN_H + 24));
 function boardView() {
-  const board = h('div', { class: 'board', style: `height:${boardHeight()}px` }, pins().map(pinView), !pins().length && h('p', {}, '+를 눌러 메모를 붙여보세요'));
+  const board = h('div', { class: 'board', style: `height:${boardHeight()}px` }, pins().map(pinView), !pins().length && h('p', {}, '메모나 자주 여는 링크를 붙여보세요'));
   return h('section', {}, h('div', { class: 'boardhead' }, h('h2', {}, '핀보드'),
-    h('button', { class: 'plus', 'data-k': 'newpin', 'aria-label': '메모 붙이기', html: ico(PLUS, 14), onclick: () => openMemo(newPin()) })), board);
+    h('button', { class: 'addpin', 'data-k': 'newpin', onclick: () => openMemo(newPin()) }, '+ 메모'),
+    h('button', { class: 'addpin', 'data-k': 'newlink', onclick: () => linkDialog(null) }, '+ 링크')), board);
 }
-function newPin() { // 겹치지 않는 첫 빈자리. 꽉 찼으면 아래에 새 줄
+function newPin(link) { // 겹치지 않는 첫 빈자리. 꽉 찼으면 아래에 새 줄
   let x = 0, y = 0;
   while (pins().some(p => Math.abs(unit(p.x) - x) < .4 && Math.abs(row(p.y) - y) < PIN_H)) { x += .5; if (x > 1) { x = 0; y += ROW; } }
-  const used = PAPER.map((_, i) => pins().filter(p => p.color === i).length);
+  const used = PAPER.map((_, i) => pins().filter(p => !p.url === !link && p.color === i).length);
   return { id: uid(), text: '', color: used.indexOf(Math.min(...used)), x, y };
 }
 function toFront(id) { const i = pins().findIndex(p => p.id === id); if (i >= 0) pins().push(pins().splice(i, 1)[0]); }
 function pinView(p) {
-  const el = h('div', { class: 'pin', role: 'button', tabindex: '0', 'data-k': 'n' + p.id, 'aria-label': '메모: ' + p.text.slice(0, 40), style: `${paperStyle(p)}--x:${unit(p.x)};--y:${row(p.y)}`,
-    onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMemo(p); } } }, h('span', {}, p.text));
+  const el = h('div', { class: p.url ? 'pin link' : 'pin', role: p.url ? 'link' : 'button', tabindex: '0', 'data-k': 'n' + p.id, 'aria-label': (p.url ? '링크: ' : '메모: ') + p.text.slice(0, 40), title: p.url ? `${p.text}\n${p.url}\n우클릭하면 수정` : null, style: `${paperStyle(p)}--x:${unit(p.x)};--y:${row(p.y)}`,
+    oncontextmenu: e => { if (p.url) { e.preventDefault(); linkDialog(p); } },
+    onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(p); } } }, p.url && h('i', { html: LINK_ICON, style: 'flex:none' }), h('span', {}, p.text));
   el.addEventListener('pointerdown', e => {
     if (e.button) return;
     const board = el.parentElement, w = board.clientWidth - 124, maxY = board.clientHeight - PIN_H - 24, sx = e.clientX, sy = e.clientY, x0 = unit(p.x), y0 = row(p.y);
@@ -618,7 +693,7 @@ function pinView(p) {
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end);
       const q = S && pins().find(q => q.id === p.id); if (!q) return;
       if (ev.type === 'pointercancel') return render();
-      if (moved) change(() => { q.x = x; q.y = y; toFront(q.id); }); else openMemo(q);
+      if (moved) change(() => { q.x = x; q.y = y; toFront(q.id); }); else activate(q);
     };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   });
@@ -637,7 +712,7 @@ function openMemo(p) { // 큰 메모지. 쓰는 동안 자동 저장
 }
 function removePin(id, copy) {
   delete copy.was; S.pins = pins().filter(p => p.id !== id); save(); render();
-  toast('메모를 삭제했습니다.', () => { pins().push(copy); save(); render(); });
+  toast(copy.url ? '링크를 삭제했습니다.' : '메모를 삭제했습니다.', () => { pins().push(copy); save(); render(); });
 }
 function saveMemo() {
   if (!memo || !S || !memo.text.trim()) return;
@@ -794,7 +869,7 @@ addEventListener('storage', async e => { // 다른 탭에서 바뀐 내용 반�
   if (e.key !== STORE || !S) return;
   try { const v = readVault(); S = await decrypt(v, key); lastT = v.t || 0; if (!fh) { await loadHandle(); if (fh) queueSync(); } if (draft && !S.cats.some(c => c.id === draft.cat)) draft = null; render(); } catch { showLock(); }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !dragId) { render(); if (fh && S && !$('dlg').open) queueSync(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !dragging()) { render(); if (fh && S && !$('dlg').open) queueSync(); } });
 (async () => {
   if (!crypto.subtle) { $('lock').hidden = false; $('lock').textContent = 'https 주소로 접속해야 사용할 수 있습니다.'; return; }
   await loadHandle();
