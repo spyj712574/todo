@@ -85,6 +85,14 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .text{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;border-radius:6px}
 .done .t{color:var(--sub)}
 .text .m{display:block;font-size:13px;color:var(--sub);white-space:pre-wrap;margin-top:1px}
+.edit{flex:1;min-width:0;outline:0}
+.edit input,.edit textarea,.edit select{border:0;border-radius:0;padding:0;background:none;box-shadow:none}
+.edit>input{border-bottom:2px solid var(--c);padding-bottom:1px}
+.edit textarea{display:block;font-size:13px;color:var(--sub);resize:none;overflow:hidden;margin-top:6px}
+.opts{display:flex;align-items:center;gap:16px;margin-top:8px;font-size:13px;color:var(--sub)}
+.opts input,.opts select{width:auto}
+.opts :focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.del{color:var(--red);font-weight:600;margin-left:auto}
 .draft{display:flex;gap:8px;padding:10px 4px 4px}
 .empties{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0 8px}
 .empties:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
@@ -131,7 +139,7 @@ const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new D
 const WD = ['일','월','화','수','목','금','토'];
 
 let S = null, key = null, salt = null, iter = ITER;
-let sel = today(), view = sel.slice(0, 7), draft = null, dragId = null, saving = Promise.resolve();
+let sel = today(), view = sel.slice(0, 7), draft = null, edit = null, dragId = null, saving = Promise.resolve();
 let fh = null, fileState = 'none', lastT = 0; // 저장 파일 핸들, 상태, 마지막 저장 시각
 
 /* ---------- DOM ---------- */
@@ -240,7 +248,7 @@ async function syncFile(ask) {
 }
 async function adopt(f) {
   let d; try { d = await decrypt(f, key); } catch { return showLock(); } // 비밀번호가 바뀐 경우
-  S = d; lastT = f.t || 0; draft = null;
+  S = d; lastT = f.t || 0; draft = edit = null;
   localStorage.setItem(STORE, JSON.stringify(f)); localStorage.setItem(SYNCED, lastT);
   fileState = 'ok'; render();
 }
@@ -271,7 +279,7 @@ function fileLine() {
 
 /* ---------- 잠금 화면 ---------- */
 function showLock() {
-  S = key = null; draft = null;
+  S = key = null; draft = edit = null;
   sessionStorage.removeItem(SESSION);
   if ($('dlg').open) $('dlg').close();
   $('toast').hidden = true;
@@ -397,14 +405,15 @@ function catView(c, items) {
   return box;
 }
 function todoView(t) {
-  const li = h('li', { class: t.done ? 'todo done' : 'todo', draggable: 'true',
+  const editing = edit && edit.id === t.id;
+  const li = h('li', { class: t.done ? 'todo done' : 'todo', draggable: editing ? null : 'true',
     ondragstart: e => { dragId = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title); },
     ondragend: () => { dragId = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); },
     ondragover: e => { if (dragId && dragId !== t.id) { e.preventDefault(); li.classList.add('over'); } },
     ondragleave: () => li.classList.remove('over'),
     ondrop: e => { e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id); } },
     h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': t.title, html: ico(CHECK, 14), onclick: () => change(() => t.done = !t.done) }),
-    h('button', { class: 'text', 'data-k': 't' + t.id, title: '수정', onclick: () => todoDialog(t) }, h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)));
+    editing ? editView(t) : h('button', { class: 'text', 'data-k': 't' + t.id, title: '수정', onclick: e => openEdit(t, !!e.target.closest('.m')) }, h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)));
   return li;
 }
 function drop(cat, beforeId) {
@@ -417,7 +426,7 @@ function drop(cat, beforeId) {
     S.todos.splice(i, 0, t);
   });
 }
-function openDraft(cat) { draft = { cat, text: draft ? draft.text : '' }; render(); document.querySelector('.draft input').focus(); }
+function openDraft(cat) { edit = null; draft = { cat, text: draft ? draft.text : '' }; render(); document.querySelector('.draft input').focus(); }
 // 입력칸 밖으로 포커스가 나가면 자동 저장. 누르던 버튼이 사라지지 않게 화면은 클릭이 끝난 뒤 갱신
 let rendering = false, pressed = false;
 addEventListener('pointerdown', () => pressed = true, true);
@@ -426,10 +435,47 @@ function commitDraft() {
   if (!draft || !S) return;
   const title = draft.text.trim(), cat = draft.cat; draft = null;
   if (title) { S.todos.push({ id: uid(), date: sel, cat, title, memo: '', done: false }); save(); }
+  renderAfterClick();
+}
+function renderAfterClick() {
   const later = () => setTimeout(() => { if (!dragId) render(); });
   if (!pressed) return later();
   const done = () => { removeEventListener('pointerup', done); removeEventListener('pointercancel', done); later(); };
   addEventListener('pointerup', done); addEventListener('pointercancel', done);
+}
+// 포커스가 묶음 밖으로 나갔는지 확인. 다른 창으로 전환한 경우(포커스는 입력칸에 남음)는 제외
+const leaving = e => !rendering && !e.currentTarget.contains(e.relatedTarget) && document.hasFocus();
+
+/* 목록에서 바로 수정 */
+function openEdit(t, memo) {
+  edit = { id: t.id, title: t.title, memo: t.memo, date: t.date, cat: t.cat }; draft = null; render();
+  const el = document.querySelector(memo ? '.edit textarea' : '.edit input'); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
+}
+function commitEdit() {
+  if (!edit || !S) return;
+  const e = edit, t = S.todos.find(x => x.id === e.id), title = e.title.trim(), memo = e.memo.trim(); edit = null;
+  if (t && title && (title !== t.title || memo !== t.memo || e.date !== t.date || e.cat !== t.cat)) { // 제목이 비면 취소
+    const before = JSON.stringify(S), moved = e.date !== t.date;
+    Object.assign(t, { title, memo, date: e.date, cat: e.cat }); save();
+    if (moved) { const d = parseDay(e.date); toast(`${d.getMonth() + 1}월 ${d.getDate()}일로 옮겼습니다.`, () => { S = JSON.parse(before); save(); render(); }); }
+  }
+  renderAfterClick();
+}
+function editView(t) {
+  const grow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+  const memo = h('textarea', { rows: 1, 'data-k': 'ememo', 'aria-label': '메모', placeholder: '메모', value: edit.memo, oninput: e => { edit.memo = e.target.value; grow(e.target); } });
+  setTimeout(() => grow(memo));
+  return h('div', { class: 'edit', tabindex: '-1', onfocusout: e => { if (leaving(e)) commitEdit(); },
+    onkeydown: e => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') { edit = null; render(); }
+      if (e.key === 'Enter' && (e.target.matches('input:not([type=date])') || (e.target === memo && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); commitEdit(); }
+    } },
+    h('input', { 'data-k': 'etitle', 'aria-label': '제목', value: edit.title, oninput: e => edit.title = e.target.value }), memo,
+    h('div', { class: 'opts' },
+      h('input', { type: 'date', 'data-k': 'edate', 'aria-label': '날짜', value: edit.date, oninput: e => edit.date = e.target.value || t.date }),
+      h('select', { 'data-k': 'ecat', 'aria-label': '카테고리', onchange: e => edit.cat = e.target.value }, S.cats.map(c => h('option', { value: c.id, selected: c.id === edit.cat }, c.name))),
+      h('button', { class: 'del', onclick: () => { edit = null; change(() => S.todos = S.todos.filter(x => x.id !== t.id), '할 일을 삭제했습니다.'); } }, '삭제')));
 }
 function draftView() {
   const add = () => {
@@ -439,9 +485,7 @@ function draftView() {
     document.querySelector('.draft input').focus();
   };
   return h('div', { class: 'draft', onfocusout: e => {
-    // 다른 창으로 전환한 경우(포커스는 입력칸에 남음)는 저장하지 않음
-    if (rendering || e.currentTarget.contains(e.relatedTarget) || !document.hasFocus()) return;
-    commitDraft();
+    if (leaving(e)) commitDraft();
   } },
     h('input', { 'data-k': 'draft', 'aria-label': '새 할 일', placeholder: '할 일 입력', value: draft.text, oninput: e => draft.text = e.target.value,
       onkeydown: e => {
@@ -458,18 +502,6 @@ $('dlg').addEventListener('mousedown', e => { if (e.target === $('dlg') && (e.of
 const cancelBtn = () => h('button', { type: 'button', class: 'btn', onclick: close }, '취소');
 const field = (label, el) => h('label', {}, label, el);
 
-function todoDialog(t) {
-  const title = h('input', { value: t.title, required: true }), memo = h('textarea', { rows: 3, value: t.memo });
-  const date = h('input', { type: 'date', value: t.date, required: true });
-  const cat = h('select', {}, S.cats.map(c => h('option', { value: c.id, selected: c.id === t.cat }, c.name)));
-  const find = () => S.todos.find(x => x.id === t.id);
-  dialog('할 일 수정', h('form', { onsubmit: e => {
-    e.preventDefault(); if (!title.value.trim()) return title.focus();
-    close(); const x = find(); if (x) change(() => Object.assign(x, { title: title.value.trim(), memo: memo.value.trim(), date: date.value, cat: cat.value }));
-  } }, field('제목', title), field('메모', memo), h('div', { class: 'two' }, field('날짜', date), field('카테고리', cat)),
-    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'btn danger', onclick: () => { close(); change(() => S.todos = S.todos.filter(x => x.id !== t.id), '할 일을 삭제했습니다.'); } }, '삭제'),
-      h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn main' }, '저장'))));
-}
 function catDialog(c) {
   const name = h('input', { value: c ? c.name : '', required: true }), color = h('input', { type: 'color', value: c ? safeColor(c.color) : '#3b9b5f' });
   const i = c ? S.cats.findIndex(x => x.id === c.id) : -1, cnt = c ? S.todos.filter(t => t.cat === c.id).length : 0;
