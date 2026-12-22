@@ -491,6 +491,7 @@ function settingsDialog() {
     fh && h('button', { class: 'btn', onclick: async () => { close(); await saving; await setHandle(null); renderSide(); toast('파일 연결을 해제했습니다. 파일은 그대로 남아 있습니다.'); } }, `${fh.name} 연결 해제`),
     h('button', { class: 'btn', onclick: backup }, '백업 파일 내려받기'),
     h('button', { class: 'btn', onclick: pickBackup }, '백업 파일로 복원'),
+    h('button', { class: 'btn', onclick: pickImport }, '할 일 가져오기 (JSON)'),
     h('button', { class: 'btn', onclick: pickPhoto }, photo() ? '이미지 바꾸기' : '이미지 넣기'),
     photo() && h('button', { class: 'btn', onclick: () => { close(); change(() => delete S.photo, '이미지를 뺐습니다.'); } }, '이미지 빼기'),
     h('button', { class: 'btn', onclick: passwordDialog }, '비밀번호 변경'),
@@ -502,6 +503,35 @@ async function backup() {
   const url = URL.createObjectURL(new Blob([localStorage.getItem(STORE)], { type: 'application/json' }));
   h('a', { href: url, download: `todo-backup-${today()}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 5000); close();
+}
+// 암호화되지 않은 할 일 목록을 기존 내용에 추가. 같은 날짜·카테고리·제목은 건너뜀
+// 형식: { "type": "todo-import", "items": [{ "date": "2026-01-31", "category": "CS", "title": "...", "memo": "", "done": false }] }
+function pickImport() {
+  const f = h('input', { type: 'file', accept: '.json,application/json' });
+  f.addEventListener('change', async () => {
+    let items;
+    try {
+      const v = JSON.parse(await f.files[0].text());
+      if (v.type !== 'todo-import' || !Array.isArray(v.items)) throw 0;
+      items = v.items.map(x => ({ date: String(x.date), category: String(x.category || '').trim() || '기타', title: String(x.title || '').trim(), memo: String(x.memo || '').trim(), done: x.done === true }));
+      if (!items.length || items.some(x => !x.title || !/^\d{4}-\d\d-\d\d$/.test(x.date) || ymd(parseDay(x.date)) !== x.date)) throw 0;
+    } catch { return toast('할 일 가져오기 파일이 아니거나 형식이 잘못되었습니다.'); }
+    if (!S) return;
+    if ($('dlg').open) close();
+    const id = (d, c, t) => JSON.stringify([d, c, t]);
+    const names = new Map(S.cats.map(c => [c.id, c.name])), seen = new Set(S.todos.map(t => id(t.date, names.get(t.cat), t.title)));
+    const fresh = items.filter(x => { const k = id(x.date, x.category, x.title); return !seen.has(k) && seen.add(k); }), skip = items.length - fresh.length;
+    if (!fresh.length) return toast('이미 모두 등록된 할 일입니다.');
+    change(() => {
+      for (const x of fresh) {
+        let c = S.cats.find(c => c.name === x.category);
+        if (!c) S.cats.push(c = { id: uid(), name: x.category, color: '#8a86a3' });
+        S.todos.push({ id: uid(), date: x.date, cat: c.id, title: x.title, memo: x.memo, done: x.done });
+      }
+      sel = fresh[0].date; view = sel.slice(0, 7);
+    }, `${fresh.length}개를 가져왔습니다.${skip ? ` 중복 ${skip}개는 건너뛰었습니다.` : ''}`);
+  });
+  f.click();
 }
 function pickBackup() {
   const f = h('input', { type: 'file', accept: '.json,application/json' });
