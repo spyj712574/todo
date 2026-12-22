@@ -46,11 +46,11 @@ aside{position:sticky;top:36px;background:#fff;border-radius:26px;padding:24px 2
 .sun{color:var(--red)}.sat{color:var(--blue)}
 .day{position:relative;aspect-ratio:1;border-radius:14px;display:grid;place-items:center;font-size:14px}
 .day:hover{background:#e8e6f5}
-.day i{position:absolute;inset:0;border-radius:inherit}
+.day i{position:absolute;inset:4px;border-radius:11px}
 .day b{position:relative;font-weight:550;font-variant-numeric:tabular-nums}
 .day.now b{font-weight:850;color:var(--acc)}
-.day.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc)}
-.day em{position:absolute;bottom:6px;width:5px;height:5px;border-radius:50%;background:var(--acc)}
+.day.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.day em{position:absolute;bottom:7px;width:5px;height:5px;border-radius:50%;background:var(--acc)}
 .foot{display:flex;gap:8px;margin-top:14px}
 .foot .btn{font-size:13px;color:var(--sub);background:none;padding:6px 8px}
 .foot .btn:hover{color:var(--ink)}
@@ -343,7 +343,8 @@ function pick(d) { sel = d; view = d.slice(0, 7); render(); }
 function render() {
   if (!S) return;
   const act = document.activeElement, k = act && act.dataset ? act.dataset.k : null;
-  renderSide(); renderList();
+  rendering = true;
+  try { renderSide(); renderList(); } finally { rendering = false; }
   if (k) { const e = document.querySelector(`[data-k="${CSS.escape(k)}"]`); if (e) e.focus({ preventScroll: true }); }
 }
 function renderSide() {
@@ -399,7 +400,7 @@ function catView(c, items) {
 function todoView(t) {
   const li = h('li', { class: t.done ? 'todo done' : 'todo', draggable: 'true',
     ondragstart: e => { dragId = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title); },
-    ondragend: () => { dragId = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); },
+    ondragend: () => { dragId = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); },
     ondragover: e => { if (dragId && dragId !== t.id) { e.preventDefault(); li.classList.add('over'); } },
     ondragleave: () => li.classList.remove('over'),
     ondrop: e => { e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id); } },
@@ -418,6 +419,19 @@ function drop(cat, beforeId) {
   });
 }
 function openDraft(cat) { draft = { cat, text: draft ? draft.text : '' }; render(); document.querySelector('.draft input').focus(); }
+// 입력칸 밖으로 포커스가 나가면 자동 저장. 누르던 버튼이 사라지지 않게 화면은 클릭이 끝난 뒤 갱신
+let rendering = false, pressed = false;
+addEventListener('pointerdown', () => pressed = true, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => pressed = false, true);
+function commitDraft() {
+  if (!draft || !S) return;
+  const title = draft.text.trim(), cat = draft.cat; draft = null;
+  if (title) { S.todos.push({ id: uid(), date: sel, cat, title, memo: '', done: false }); save(); }
+  const later = () => setTimeout(() => { if (!dragId) render(); });
+  if (!pressed) return later();
+  const done = () => { removeEventListener('pointerup', done); removeEventListener('pointercancel', done); later(); };
+  addEventListener('pointerup', done); addEventListener('pointercancel', done);
+}
 function draftView() {
   const add = () => {
     const title = draft.text.trim(); if (!title) return;
@@ -425,15 +439,20 @@ function draftView() {
     change(() => S.todos.push({ id: uid(), date: sel, cat, title, memo: '', done: false }));
     document.querySelector('.draft input').focus();
   };
-  return h('div', { class: 'draft' },
+  const keep = e => e.preventDefault(); // 버튼을 눌러도 입력칸 포커스 유지
+  return h('div', { class: 'draft', onfocusout: e => {
+    // 다른 창으로 전환한 경우(포커스는 입력칸에 남음)는 저장하지 않음
+    if (rendering || e.currentTarget.contains(e.relatedTarget) || !document.hasFocus()) return;
+    commitDraft();
+  } },
     h('input', { 'data-k': 'draft', 'aria-label': '새 할 일', placeholder: '할 일 입력 후 Enter', value: draft.text, oninput: e => draft.text = e.target.value,
       onkeydown: e => {
         if (e.isComposing || e.keyCode === 229) return; // 한글 조합 중 Enter 무시
         if (e.key === 'Enter') { e.preventDefault(); add(); }
         if (e.key === 'Escape') { draft = null; render(); }
       } }),
-    h('button', { class: 'btn main', onclick: add }, '추가'),
-    h('button', { class: 'btn', onclick: () => { draft = null; render(); } }, '닫기'));
+    h('button', { class: 'btn main', onmousedown: keep, onclick: add }, '추가'),
+    h('button', { class: 'btn', onmousedown: keep, onclick: () => { draft = null; render(); } }, '취소'));
 }
 
 /* ---------- 대화상자 ---------- */
