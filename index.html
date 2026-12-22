@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>할 일</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231c1d21'/%3E%3Cpath d='M9 16.5l5 5 9-11' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--ink:#1c1d21;--sub:#6c6f78;--line:#e6e7eb;--soft:#f3f4f6;--off:#d5d8de;--red:#d92f3c;--blue:#1b6fd8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:#fff;font:15px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn{padding:8px 14px;border-radius:10px;background:var(--soft);font-weight:600}
+.btn:hover{background:#e9eaee}
+.btn.main{background:var(--ink);color:#fff}
+.btn.main:hover{background:#34363d}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+
+#lock{min-height:100vh;display:grid;place-items:center;padding:24px}
+#lock form{width:100%;max-width:320px;display:grid;gap:12px}
+#lock h1{font-size:22px;margin:0}
+#lock p{margin:0;color:var(--sub);font-size:14px}
+.links{display:flex;gap:16px;font-size:13px;color:var(--sub)}
+.links button{text-decoration:underline;text-underline-offset:3px}
+input,textarea,select{width:100%;padding:10px 12px;border:1px solid #c9ccd3;border-radius:10px;background:#fff}
+.err{color:var(--red)!important;font-size:14px;min-height:21px}
+
+#app{max-width:1040px;margin:0 auto;padding:36px 24px 80px;display:grid;grid-template-columns:350px minmax(0,1fr);gap:56px;align-items:start}
+aside{position:sticky;top:36px}
+.calhead{display:flex;align-items:center;gap:6px;margin-bottom:16px}
+.calhead h1{font-size:19px;margin:0;flex:1}
+.icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;border:1px solid var(--line)}
+.icon:hover{background:var(--soft)}
+.today{height:34px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;font-weight:600}
+.today:hover{background:var(--soft)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);row-gap:6px;text-align:center}
+.cal span{font-size:12px;color:var(--sub);padding-bottom:4px}
+.cal .sun{color:var(--red)}.cal .sat{color:var(--blue)}
+.day{padding:4px 0;border-radius:10px;display:grid;justify-items:center;gap:2px;font-size:13px}
+.day:hover{background:var(--soft)}
+.day b{font-weight:500;min-width:26px;line-height:22px;border-radius:7px}
+.day.now b{font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.day.sel b{background:var(--ink);color:#fff;font-weight:700;text-decoration:none}
+.foot{display:flex;gap:8px;margin-top:20px}
+.foot .btn{font-size:13px}
+
+.dayhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:34px;margin-bottom:20px}
+.dayhead h2{font-size:19px;margin:0}
+.dayhead small{color:var(--sub);font-size:14px}
+.dayhead .btn{margin-left:auto;font-size:13px}
+.cat{margin-bottom:18px;border-radius:12px}
+.cat.over{background:var(--soft)}
+.cathead{display:inline-flex;align-items:center;background:var(--soft);border-radius:12px;padding:4px}
+.cathead .name{padding:4px 10px;font-weight:700;display:flex;align-items:center;gap:8px}
+.dot{width:11px;height:11px;border-radius:4px;flex:none}
+.plus{width:28px;height:28px;border-radius:9px;background:#fff;display:grid;place-items:center}
+.plus:hover{background:var(--ink);color:#fff}
+ul{list-style:none;margin:0;padding:0}
+.todo{display:flex;gap:10px;padding:7px 4px;border-radius:10px;align-items:flex-start}
+.todo.over{box-shadow:0 -2px 0 var(--blue)}
+.check{width:24px;height:24px;border-radius:8px;background:var(--off);flex:none;display:grid;place-items:center;color:#fff}
+.check svg{opacity:0}.check[aria-checked=true] svg{opacity:1}
+.check:hover svg{opacity:.8}
+.text{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;border-radius:6px}
+.text:hover .t{text-decoration:underline;text-decoration-color:#b9bcc4;text-underline-offset:4px}
+.text .m{display:block;font-size:13px;color:var(--sub);white-space:pre-wrap}
+.draft{display:flex;gap:8px;padding:7px 4px}
+.draft input{padding:6px 2px;border:0;border-bottom:2px solid var(--ink);border-radius:0}
+.draft input:focus{outline:0}
+.draft .btn{flex:none}
+.addcat{color:var(--sub);font-size:14px;font-weight:600;padding:6px 4px}
+.addcat:hover{color:var(--ink)}
+
+dialog{border:0;border-radius:18px;padding:24px;width:min(420px,calc(100vw - 32px));box-shadow:0 20px 60px #0003;color:var(--ink)}
+dialog::backdrop{background:#1c1d2166}
+dialog h3{margin:0 0 16px;font-size:18px}
+dialog form{display:grid;gap:14px}
+dialog label{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--sub)}
+dialog label>*{font-size:15px;font-weight:400;color:var(--ink)}
+dialog p{margin:0;font-size:14px;color:var(--sub)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.acts{display:flex;gap:8px;margin-top:4px}.acts .gap{flex:1}
+input[type=color]{height:44px;padding:5px}
+.stack{display:grid;gap:8px}.stack .btn{text-align:left;padding:12px 14px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:11px 18px;display:flex;gap:16px;font-size:14px;max-width:calc(100vw - 32px)}
+#toast button{font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+@media(max-width:820px){#app{grid-template-columns:minmax(0,1fr);gap:32px;padding:20px 16px 80px}aside{position:static}}
+</style>
+</head>
+<body>
+<section id="lock" hidden></section>
+<main id="app" hidden><aside id="side"></aside><section id="list"></section></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const STORE = 'todo.vault.v1', SESSION = 'todo.key.v1', ITER = 600000;
+const DEFAULT_CATS = [['일정','#f2609a'],['확인건','#5b4be0'],['CS','#e0a800'],['배포','#3b9b5f'],['QA','#a855f0'],['작업중 카드','#ec4757'],['작업카드','#1a9fe6']];
+const $ = id => document.getElementById(id);
+const uid = () => crypto.randomUUID();
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const WD = ['일','월','화','수','목','금','토'];
+
+let S = null, key = null, salt = null, iter = ITER;
+let sel = today(), view = sel.slice(0, 7), draft = null, dragId = null, saving = Promise.resolve();
+
+/* ---------- DOM ---------- */
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'html') e.innerHTML = v;
+    else if (k === 'value') e.value = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+const ico = (d, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const CHECK = 'M3.5 8.5l3 3 6-7', PLUS = 'M8 3v10M3 8h10', LEFT = 'M10 3L5 8l5 5', RIGHT = 'M6 3l5 5-5 5';
+
+/* ---------- 암호화 저장 ---------- */
+const b64 = buf => { let s = ''; for (const b of new Uint8Array(buf)) s += String.fromCharCode(b); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function derive(pw, slt, it) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: slt, iterations: it }, base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+}
+async function decrypt(vault, k) {
+  const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vault.iv) }, k, unb64(vault.data));
+  const d = JSON.parse(new TextDecoder().decode(raw));
+  if (!Array.isArray(d.cats) || !Array.isArray(d.todos)) throw new Error('format');
+  return d;
+}
+async function openVault(vault, pw) {
+  const s = unb64(vault.salt), it = Number(vault.iter), k = await derive(pw, s, it);
+  return { data: await decrypt(vault, k), k, s, it };
+}
+function save() {
+  saving = saving.then(async () => {
+    if (!key || !S) return;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(S)));
+    localStorage.setItem(STORE, JSON.stringify({ v: 1, iter, salt: b64(salt), iv: b64(iv), data: b64(data) }));
+  }).catch(() => toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.'));
+  return saving;
+}
+async function useKey(k, s, it) {
+  key = k; salt = s; iter = it;
+  sessionStorage.setItem(SESSION, b64(await crypto.subtle.exportKey('raw', k)));
+}
+async function setPassword(pw) {
+  const s = crypto.getRandomValues(new Uint8Array(16));
+  await useKey(await derive(pw, s, ITER), s, ITER);
+  await save();
+}
+const readVault = () => JSON.parse(localStorage.getItem(STORE));
+
+/* ---------- 잠금 화면 ---------- */
+function showLock() {
+  S = key = null; draft = null;
+  sessionStorage.removeItem(SESSION);
+  if ($('dlg').open) $('dlg').close();
+  $('toast').hidden = true;
+  $('app').hidden = true; $('side').replaceChildren(); $('list').replaceChildren();
+  const first = !localStorage.getItem(STORE);
+  const pw = h('input', { type: 'password', 'aria-label': '비밀번호', placeholder: '비밀번호', autocomplete: first ? 'new-password' : 'current-password' });
+  const pw2 = first && h('input', { type: 'password', 'aria-label': '비밀번호 확인', placeholder: '비밀번호 확인', autocomplete: 'new-password' });
+  const err = h('p', { class: 'err', role: 'alert' });
+  const go = h('button', { class: 'btn main' }, first ? '시작하기' : '열기');
+  const form = h('form', { onsubmit: async e => {
+    e.preventDefault(); err.textContent = '';
+    if (!pw.value) { err.textContent = '비밀번호를 입력해 주세요.'; return pw.focus(); }
+    if (first && pw.value !== pw2.value) { err.textContent = '비밀번호가 서로 다릅니다.'; return pw2.focus(); }
+    go.disabled = true;
+    try {
+      if (first) {
+        S = { cats: DEFAULT_CATS.map(([name, color]) => ({ id: uid(), name, color })), todos: [] };
+        await setPassword(pw.value);
+      } else {
+        const r = await openVault(readVault(), pw.value);
+        S = r.data; await useKey(r.k, r.s, r.it);
+      }
+      showApp();
+    } catch { err.textContent = '비밀번호가 맞지 않습니다.'; go.disabled = false; pw.select(); }
+  } },
+    h('h1', {}, first ? '비밀번호 만들기' : '할 일'),
+    first && h('p', {}, '이 비밀번호로 할 일을 암호화합니다. 잊으면 복구할 수 없습니다.'),
+    pw, pw2, go, err,
+    h('div', { class: 'links' },
+      h('button', { type: 'button', onclick: pickBackup }, '백업 파일로 복원'),
+      !first && h('button', { type: 'button', onclick: resetDialog }, '비밀번호를 잊었어요')));
+  $('lock').replaceChildren(form); $('lock').hidden = false; pw.focus();
+}
+function showApp() {
+  $('lock').hidden = true; $('lock').replaceChildren(); $('app').hidden = false;
+  sel = today(); view = sel.slice(0, 7); render();
+}
+async function lock() { await saving; showLock(); }
+
+/* ---------- 화면 ---------- */
+const safeColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#888888';
+function ring(items) {
+  const n = items.length, left = items.filter(t => !t.done).length, C = 100;
+  let arcs = '', at = 0;
+  if (n) for (const c of S.cats) for (const done of [true, false]) {
+    const cnt = items.filter(t => t.cat === c.id && t.done === done).length;
+    if (!cnt) continue;
+    const len = cnt / n * C;
+    arcs += `<circle cx="15" cy="15" r="11.5" pathLength="100" stroke="${safeColor(c.color)}" stroke-opacity="${done ? 1 : .3}" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-at}"/>`;
+    at += len;
+  }
+  const mid = !n ? '' : left ? `<text x="15" y="19" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${left}</text>`
+    : '<path d="M10.5 15.5l3 3 6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+  return `<svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true"><g stroke-width="5" transform="rotate(-90 15 15)">${arcs || '<circle cx="15" cy="15" r="11.5" stroke="#eceef1"/>'}</g>${mid}</svg>`;
+}
+function change(fn, undoText) {
+  const before = undoText && JSON.stringify(S);
+  fn(); save(); render();
+  if (undoText) toast(undoText, () => { S = JSON.parse(before); save(); render(); });
+}
+function moveMonth(n) {
+  const [y, m] = view.split('-').map(Number);
+  view = ymd(new Date(y, m - 1 + n, 1)).slice(0, 7); render();
+}
+function pick(d) { sel = d; view = d.slice(0, 7); render(); }
+
+function render() {
+  if (!S) return;
+  const act = document.activeElement, k = act && act.dataset ? act.dataset.k : null;
+  renderSide(); renderList();
+  if (k) { const e = document.querySelector(`[data-k="${CSS.escape(k)}"]`); if (e) e.focus({ preventScroll: true }); }
+}
+function renderSide() {
+  const [y, m] = view.split('-').map(Number), now = today();
+  const byDay = {};
+  for (const t of S.todos) if (t.date.startsWith(view)) (byDay[t.date] ||= []).push(t);
+  const cells = WD.map((w, i) => h('span', { class: i === 0 ? 'sun' : i === 6 ? 'sat' : '' }, w));
+  for (let i = new Date(y, m - 1, 1).getDay(); i > 0; i--) cells.push(h('i'));
+  for (let d = 1, last = new Date(y, m, 0).getDate(); d <= last; d++) {
+    const id = `${view}-${pad(d)}`, items = byDay[id] || [], w = new Date(y, m - 1, d).getDay();
+    const left = items.filter(t => !t.done).length;
+    const note = !items.length ? '할 일 없음' : left ? `${left}개 남음` : '모두 완료';
+    cells.push(h('button', { class: `day${id === sel ? ' sel' : ''}${id === now ? ' now' : ''}`, 'data-k': 'd' + id, 'aria-label': `${m}월 ${d}일, ${note}`, 'aria-pressed': String(id === sel), onclick: () => pick(id) },
+      h('span', { html: ring(items), style: 'padding:0;height:30px;color:var(--ink)' }),
+      h('b', { class: w === 0 ? 'sun' : w === 6 ? 'sat' : '' }, String(d))));
+  }
+  $('side').replaceChildren(
+    h('div', { class: 'calhead' }, h('h1', {}, `${y}년 ${m}월`),
+      h('button', { class: 'today', 'data-k': 'today', onclick: () => pick(today()) }, '오늘'),
+      h('button', { class: 'icon', 'data-k': 'prev', 'aria-label': '이전 달', html: ico(LEFT), onclick: () => moveMonth(-1) }),
+      h('button', { class: 'icon', 'data-k': 'next', 'aria-label': '다음 달', html: ico(RIGHT), onclick: () => moveMonth(1) })),
+    h('div', { class: 'cal' }, cells),
+    h('div', { class: 'foot' },
+      h('button', { class: 'btn', onclick: settingsDialog }, '백업 및 설정'),
+      h('button', { class: 'btn', onclick: lock }, '잠그기')));
+}
+function renderList() {
+  const items = S.todos.filter(t => t.date === sel), d = parseDay(sel), now = today();
+  const past = sel === now ? S.todos.filter(t => !t.done && t.date < now) : [];
+  $('list').replaceChildren(
+    h('div', { class: 'dayhead' }, h('h2', {}, `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`),
+      items.length > 0 && h('small', {}, `${items.filter(t => t.done).length}/${items.length} 완료`),
+      past.length > 0 && h('button', { class: 'btn', onclick: () => change(() => past.forEach(t => t.date = now), `${past.length}개를 오늘로 옮겼습니다.`) }, `지난 미완료 ${past.length}개 가져오기`)),
+    ...S.cats.map(c => catView(c, items.filter(t => t.cat === c.id))),
+    h('button', { class: 'addcat', onclick: () => catDialog(null) }, '+ 카테고리 추가'));
+}
+function catView(c, items) {
+  const color = safeColor(c.color);
+  const box = h('section', { class: 'cat',
+    ondragover: e => { if (dragId) { e.preventDefault(); box.classList.add('over'); } },
+    ondragleave: () => box.classList.remove('over'),
+    ondrop: e => { e.preventDefault(); drop(c.id, null); } },
+    h('div', { class: 'cathead' },
+      h('button', { class: 'name', 'data-k': 'c' + c.id, title: '카테고리 수정', onclick: () => catDialog(c) }, h('span', { class: 'dot', style: `background:${color}` }), c.name),
+      h('button', { class: 'plus', 'data-k': 'p' + c.id, 'aria-label': `${c.name}에 할 일 추가`, html: ico(PLUS, 14), onclick: () => openDraft(c.id) })),
+    h('ul', {}, items.map(t => todoView(t, color))),
+    draft && draft.cat === c.id && draftView());
+  return box;
+}
+function todoView(t, color) {
+  const li = h('li', { class: 'todo', draggable: 'true',
+    ondragstart: e => { dragId = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title); },
+    ondragend: () => { dragId = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); },
+    ondragover: e => { if (dragId && dragId !== t.id) { e.preventDefault(); li.classList.add('over'); } },
+    ondragleave: () => li.classList.remove('over'),
+    ondrop: e => { e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id); } },
+    h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': t.title, style: t.done ? `background:${color}` : null, html: ico(CHECK), onclick: () => change(() => t.done = !t.done) }),
+    h('button', { class: 'text', 'data-k': 't' + t.id, title: '수정', onclick: () => todoDialog(t) }, h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)));
+  return li;
+}
+function drop(cat, beforeId) {
+  const id = dragId; dragId = null;
+  if (!id || id === beforeId) return render();
+  change(() => {
+    const [t] = S.todos.splice(S.todos.findIndex(x => x.id === id), 1);
+    t.cat = cat;
+    const i = beforeId ? S.todos.findIndex(x => x.id === beforeId) : S.todos.length;
+    S.todos.splice(i, 0, t);
+  });
+}
+function openDraft(cat) { draft = { cat, text: draft ? draft.text : '' }; render(); document.querySelector('.draft input').focus(); }
+function draftView() {
+  const add = () => {
+    const title = draft.text.trim(); if (!title) return;
+    const cat = draft.cat; draft.text = '';
+    change(() => S.todos.push({ id: uid(), date: sel, cat, title, memo: '', done: false }));
+    document.querySelector('.draft input').focus();
+  };
+  return h('div', { class: 'draft' },
+    h('input', { 'data-k': 'draft', 'aria-label': '새 할 일', placeholder: '할 일 입력 후 Enter', value: draft.text, oninput: e => draft.text = e.target.value,
+      onkeydown: e => {
+        if (e.isComposing || e.keyCode === 229) return; // 한글 조합 중 Enter 무시
+        if (e.key === 'Enter') { e.preventDefault(); add(); }
+        if (e.key === 'Escape') { draft = null; render(); }
+      } }),
+    h('button', { class: 'btn main', onclick: add }, '추가'),
+    h('button', { class: 'btn', onclick: () => { draft = null; render(); } }, '닫기'));
+}
+
+/* ---------- 대화상자 ---------- */
+function dialog(title, ...body) { const d = $('dlg'); d.replaceChildren(h('h3', {}, title), ...body); if (!d.open) d.showModal(); }
+const close = () => $('dlg').close();
+$('dlg').addEventListener('mousedown', e => { if (e.target === $('dlg') && (e.offsetX < 0 || e.offsetY < 0 || e.offsetX > $('dlg').offsetWidth || e.offsetY > $('dlg').offsetHeight)) close(); });
+const cancelBtn = () => h('button', { type: 'button', class: 'btn', onclick: close }, '취소');
+const field = (label, el) => h('label', {}, label, el);
+
+function todoDialog(t) {
+  const title = h('input', { value: t.title, required: true }), memo = h('textarea', { rows: 3, value: t.memo });
+  const date = h('input', { type: 'date', value: t.date, required: true });
+  const cat = h('select', {}, S.cats.map(c => h('option', { value: c.id, selected: c.id === t.cat }, c.name)));
+  const find = () => S.todos.find(x => x.id === t.id);
+  dialog('할 일 수정', h('form', { onsubmit: e => {
+    e.preventDefault(); if (!title.value.trim()) return title.focus();
+    close(); const x = find(); if (x) change(() => Object.assign(x, { title: title.value.trim(), memo: memo.value.trim(), date: date.value, cat: cat.value }));
+  } }, field('제목', title), field('메모', memo), h('div', { class: 'two' }, field('날짜', date), field('카테고리', cat)),
+    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'btn danger', onclick: () => { close(); change(() => S.todos = S.todos.filter(x => x.id !== t.id), '할 일을 삭제했습니다.'); } }, '삭제'),
+      h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn main' }, '저장'))));
+}
+function catDialog(c) {
+  const name = h('input', { value: c ? c.name : '', required: true }), color = h('input', { type: 'color', value: c ? safeColor(c.color) : '#3b9b5f' });
+  const i = c ? S.cats.findIndex(x => x.id === c.id) : -1, cnt = c ? S.todos.filter(t => t.cat === c.id).length : 0;
+  const move = n => () => { close(); change(() => { const [x] = S.cats.splice(i, 1); S.cats.splice(i + n, 0, x); }); };
+  dialog(c ? '카테고리 수정' : '카테고리 추가', h('form', { onsubmit: e => {
+    e.preventDefault(); const v = name.value.trim(); if (!v) return name.focus();
+    close(); change(() => c ? Object.assign(S.cats[i], { name: v, color: color.value }) : S.cats.push({ id: uid(), name: v, color: color.value }));
+  } }, field('이름', name), field('색상', color),
+    c && h('div', { class: 'two' }, h('button', { type: 'button', class: 'btn', disabled: i === 0, onclick: move(-1) }, '위로 이동'), h('button', { type: 'button', class: 'btn', disabled: i === S.cats.length - 1, onclick: move(1) }, '아래로 이동')),
+    c && cnt > 0 && h('p', {}, `삭제하면 모든 날짜의 할 일 ${cnt}개도 함께 삭제됩니다.`),
+    h('div', { class: 'acts' }, c && h('button', { type: 'button', class: 'btn danger', onclick: () => {
+      close(); if (draft && draft.cat === c.id) draft = null;
+      change(() => { S.cats.splice(i, 1); S.todos = S.todos.filter(t => t.cat !== c.id); }, '카테고리를 삭제했습니다.');
+    } }, '삭제'), h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn main' }, '저장'))));
+}
+function settingsDialog() {
+  dialog('백업 및 설정', h('div', { class: 'stack' },
+    h('button', { class: 'btn', onclick: backup }, '백업 파일 내려받기'),
+    h('button', { class: 'btn', onclick: pickBackup }, '백업 파일로 복원'),
+    h('button', { class: 'btn', onclick: passwordDialog }, '비밀번호 변경'),
+    h('p', {}, '백업 파일은 암호화되어 있어, 백업할 때의 비밀번호로만 열립니다.'),
+    h('div', { class: 'acts' }, h('span', { class: 'gap' }), h('button', { class: 'btn main', onclick: close }, '닫기'))));
+}
+async function backup() {
+  await saving;
+  const url = URL.createObjectURL(new Blob([localStorage.getItem(STORE)], { type: 'application/json' }));
+  h('a', { href: url, download: `todo-backup-${today()}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000); close();
+}
+function pickBackup() {
+  const f = h('input', { type: 'file', accept: '.json,application/json' });
+  f.addEventListener('change', async () => {
+    let v; try { v = JSON.parse(await f.files[0].text()); if (!v.data || !v.salt || !v.iv || !v.iter) throw 0; } catch { return toast('이 앱의 백업 파일이 아닙니다.'); }
+    const pw = h('input', { type: 'password', autocomplete: 'off' }), err = h('p', { class: 'err', role: 'alert' }), go = h('button', { class: 'btn main' }, '복원');
+    dialog('백업 복원', h('form', { onsubmit: async e => {
+      e.preventDefault(); go.disabled = true; err.textContent = '';
+      try {
+        const r = await openVault(v, pw.value);
+        await saving; S = r.data; await useKey(r.k, r.s, r.it); await save(); close(); showApp(); toast('백업을 복원했습니다.');
+      } catch { err.textContent = '비밀번호가 맞지 않거나 파일이 손상되었습니다.'; go.disabled = false; }
+    } }, localStorage.getItem(STORE) && h('p', {}, '지금 이 브라우저에 있는 할 일은 백업 내용으로 모두 바뀝니다.'), field('백업할 때의 비밀번호', pw), err,
+      h('div', { class: 'acts' }, h('span', { class: 'gap' }), cancelBtn(), go)));
+    pw.focus();
+  });
+  f.click();
+}
+function passwordDialog() {
+  const old = h('input', { type: 'password', autocomplete: 'current-password' }), a = h('input', { type: 'password', autocomplete: 'new-password' }), b = h('input', { type: 'password', autocomplete: 'new-password' });
+  const err = h('p', { class: 'err', role: 'alert' }), go = h('button', { class: 'btn main' }, '변경');
+  dialog('비밀번호 변경', h('form', { onsubmit: async e => {
+    e.preventDefault(); err.textContent = '';
+    if (!a.value) return err.textContent = '새 비밀번호를 입력해 주세요.';
+    if (a.value !== b.value) return err.textContent = '새 비밀번호가 서로 다릅니다.';
+    go.disabled = true; await saving;
+    try { await openVault(readVault(), old.value); } catch { err.textContent = '현재 비밀번호가 맞지 않습니다.'; go.disabled = false; return; }
+    await setPassword(a.value); close(); toast('비밀번호를 변경했습니다.');
+  } }, field('현재 비밀번호', old), field('새 비밀번호', a), field('새 비밀번호 확인', b), err,
+    h('div', { class: 'acts' }, h('span', { class: 'gap' }), cancelBtn(), go)));
+}
+function resetDialog() {
+  dialog('처음부터 다시 시작', h('p', {}, '비밀번호 없이는 저장된 할 일을 열 수 없습니다. 초기화하면 이 브라우저의 할 일이 모두 삭제되고 되돌릴 수 없습니다.'),
+    h('div', { class: 'acts', style: 'margin-top:18px' }, h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn danger', onclick: () => { localStorage.removeItem(STORE); showLock(); } }, '모두 삭제하고 초기화')));
+}
+let toastTimer;
+function toast(msg, undo) {
+  clearTimeout(toastTimer);
+  $('toast').replaceChildren(h('span', {}, msg), ...(undo ? [h('button', { onclick: () => { $('toast').hidden = true; undo(); } }, '되돌리기')] : []));
+  $('toast').hidden = false; toastTimer = setTimeout(() => $('toast').hidden = true, 7000);
+}
+
+/* ---------- 시작 ---------- */
+addEventListener('storage', async e => { // 다른 탭에서 바뀐 내용 반영
+  if (e.key !== STORE || !S) return;
+  try { S = await decrypt(readVault(), key); if (draft && !S.cats.some(c => c.id === draft.cat)) draft = null; render(); } catch { showLock(); }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !dragId) render(); });
+(async () => {
+  if (!crypto.subtle) { $('lock').hidden = false; $('lock').textContent = 'https 주소로 접속해야 사용할 수 있습니다.'; return; }
+  const raw = sessionStorage.getItem(SESSION);
+  if (raw && localStorage.getItem(STORE)) try {
+    const v = readVault(), k = await crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', true, ['encrypt', 'decrypt']);
+    S = await decrypt(v, k); key = k; salt = unb64(v.salt); iter = v.iter; return showApp();
+  } catch {}
+  showLock();
+})();
+</script>
+</body>
+</html>
