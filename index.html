@@ -149,6 +149,7 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .pre:hover{background:#dcd8f0}
 .ticket .num{width:36px;padding:2px 0}
 .num::placeholder{font-weight:500}
+.fixedhead{font-size:16px;letter-spacing:-.02em;margin:28px 6px 12px}
 .empties{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0 8px}
 .empties:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
 .chip{display:flex;align-items:center;border-radius:20px}
@@ -195,7 +196,8 @@ const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new D
 const WD = ['일','월','화','수','목','금','토'];
 
 let S = null, key = null, salt = null, iter = ITER;
-let sel = today(), view = sel.slice(0, 7), draft = null, edit = null, dragId = null, dragCat = null, saving = Promise.resolve();
+const FIXED = 'fixed'; // 고정 할 일은 날짜 대신 이 값을 가짐
+let sel = today(), view = sel.slice(0, 7), draft = null, edit = null, dragId = null, dragCat = null, dragFrom = null, saving = Promise.resolve();
 let fh = null, fileState = 'none', lastT = 0; // 저장 파일 핸들, 상태, 마지막 저장 시각
 
 /* ---------- 티켓번호: TA 또는 TX + 숫자 네 자리 (선택) ---------- */
@@ -430,7 +432,7 @@ function change(fn, undoText) {
 // 할 일이나 카테고리 이름을 달력 날짜에 놓으면 그 날짜로 복사 (원본은 그대로, 복사본은 미완료)
 const dragging = () => dragId || dragCat;
 function copyTo(date) {
-  const items = S.todos.filter(t => dragCat ? t.cat === dragCat && t.date === sel : t.id === dragId), one = !dragCat;
+  const items = S.todos.filter(t => dragCat ? t.cat === dragCat && t.date === dragFrom : t.id === dragId), one = !dragCat;
   dragId = dragCat = null; $('list').classList.remove('dragging');
   if (!items.length) return render();
   if (one || !items.some(t => t.done)) return copyItems(items, date, one);
@@ -453,11 +455,12 @@ function copyItems(items, date, one) {
   change(() => fresh.forEach(t => S.todos.push({ ...t, id: uid(), date, done: false })),
     one ? `${day}로 복사했습니다.` : `${day}로 ${fresh.length}개를 복사했습니다.${skip ? ` 이미 있는 ${skip}개는 건너뛰었습니다.` : ''}`);
 }
-const dayDrop = id => id === sel ? {} : {
-  ondragenter: e => { if (dragging()) e.preventDefault(); },
-  ondragover: e => { if (!dragging()) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; e.currentTarget.classList.add('over'); },
+const canCopyTo = id => dragging() && id !== dragFrom;
+const dayDrop = id => ({
+  ondragenter: e => { if (canCopyTo(id)) e.preventDefault(); },
+  ondragover: e => { if (!canCopyTo(id)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; e.currentTarget.classList.add('over'); },
   ondragleave: e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); },
-  ondrop: e => { e.preventDefault(); if (dragging()) copyTo(id); } };
+  ondrop: e => { e.preventDefault(); if (canCopyTo(id)) copyTo(id); } });
 // 끄는 중에 화살표 위에 잠시 머물면 달을 넘김
 let flipTimer;
 const flip = n => ({
@@ -508,31 +511,38 @@ function stickSide() { $('side').classList.toggle('stick', $('side').offsetHeigh
 addEventListener('resize', stickSide);
 function renderList() {
   const items = S.todos.filter(t => t.date === sel), d = parseDay(sel), now = today(), done = items.filter(t => t.done).length;
-  const open = S.cats.filter(c => items.some(t => t.cat === c.id) || (draft && draft.cat === c.id));
   const past = sel === now ? S.todos.filter(t => !t.done && t.date < now) : [];
   $('list').replaceChildren(
     h('div', { class: 'dayhead' }, photo() && h('button', { class: 'photo', 'data-k': 'photo', title: '이미지 바꾸기', 'aria-label': '이미지 바꾸기', onclick: pickPhoto }, h('img', { src: photo(), alt: '' })),
       h('div', { class: 'what' }, h('h2', {}, `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`),
         h('small', {}, !items.length ? '아직 할 일이 없어요' : done === items.length ? `${done}개 모두 끝냈어요` : `${items.length}개 중 ${done}개 완료`)),
       past.length > 0 && h('button', { class: 'btn', onclick: () => change(() => past.forEach(t => t.date = now), `${past.length}개를 오늘로 옮겼습니다.`) }, `지난 미완료 ${past.length}개 가져오기`)),
-    h('div', { class: 'panel' }, open.map(c => catView(c, items.filter(t => t.cat === c.id))),
-    h('div', { class: 'empties' }, S.cats.filter(c => !open.includes(c)).map(c => catView(c, null)),
-      h('button', { class: 'addcat', onclick: () => catDialog(null) }, '+ 카테고리'))));
+    panelView(sel, items),
+    h('h2', { class: 'fixedhead' }, '고정 할 일'),
+    panelView(FIXED, S.todos.filter(t => t.date === FIXED)));
 }
-function catView(c, items) {
+// 할 일 박스. date는 날짜 또는 FIXED(날짜와 상관없이 늘 보이는 할 일)
+function panelView(date, items) {
+  const open = S.cats.filter(c => items.some(t => t.cat === c.id) || (draft && draft.cat === c.id && draft.date === date));
+  return h('div', { class: 'panel', 'data-box': date === FIXED ? 'fixed' : 'day' }, open.map(c => catView(c, items.filter(t => t.cat === c.id), date)),
+    h('div', { class: 'empties' }, S.cats.filter(c => !open.includes(c)).map(c => catView(c, null, date)),
+      h('button', { class: 'addcat', onclick: () => catDialog(null) }, '+ 카테고리')));
+}
+function catView(c, items, date) {
+  const k = date === FIXED ? 'f' : '';
   // items가 null이면 빈 카테고리: 작은 칩으로 표시
-  const name = h('div', { class: 'name', role: 'button', tabindex: '0', 'data-k': 'c' + c.id, title: items && items.length ? '누르면 카테고리 수정, 달력으로 끌면 이 날의 할 일 모두 복사' : '카테고리 수정', onclick: () => catDialog(c),
+  const name = h('div', { class: 'name', role: 'button', tabindex: '0', 'data-k': k + 'c' + c.id, title: items && items.length ? '누르면 카테고리 수정, 달력으로 끌면 여기 있는 할 일 모두 복사' : '카테고리 수정', onclick: () => catDialog(c),
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); catDialog(c); } },
     draggable: items && items.length ? 'true' : null,
-    ondragstart: e => { dragCat = c.id; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', c.name); },
+    ondragstart: e => { dragCat = c.id; dragFrom = date; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', c.name); },
     ondragend: () => { dragCat = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); } }, c.name);
-  const plus = h('button', { class: 'plus', 'data-k': 'p' + c.id, 'aria-label': `${c.name}에 할 일 추가`, html: ico(PLUS, 14), onclick: () => openDraft(c.id) });
+  const plus = h('button', { class: 'plus', 'data-k': k + 'p' + c.id, 'aria-label': `${k ? '고정 할 일 ' : ''}${c.name}에 할 일 추가`, html: ico(PLUS, 14), onclick: () => openDraft(c.id, date) });
   const box = h(items ? 'section' : 'div', { class: items ? 'cat' : 'chip', style: `--c:${safeColor(c.color)}`,
     ondragover: e => { if (dragId) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; box.classList.add('over'); } },
     ondragleave: () => box.classList.remove('over'),
-    ondrop: e => { e.preventDefault(); drop(c.id, null); } },
+    ondrop: e => { e.preventDefault(); drop(c.id, null, date); } },
     items ? [h('div', { class: 'cathead' }, name, plus),
-      h('ul', {}, items.map(todoView)), draft && draft.cat === c.id && draftView()] : [name, plus]);
+      h('ul', {}, items.map(todoView)), draft && draft.cat === c.id && draft.date === date && draftView()] : [name, plus]);
   return box;
 }
 function todoView(t) {
@@ -541,29 +551,29 @@ function todoView(t) {
     // 우클릭: 긴급 표시/해제
     oncontextmenu: e => { if (editing) return; e.preventDefault(); change(() => t.urgent = !t.urgent); },
     draggable: editing ? null : 'true',
-    ondragstart: e => { dragId = t.id; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', `${t.ticket} ${t.title}`.trim()); setTimeout(() => { li.classList.add('drag'); $('list').classList.add('dragging'); }); },
+    ondragstart: e => { dragId = t.id; dragFrom = t.date; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', `${t.ticket} ${t.title}`.trim()); setTimeout(() => { li.classList.add('drag'); $('list').classList.add('dragging'); }); },
     ondragend: () => { dragId = null; $('list').classList.remove('dragging'); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); },
     ondragover: e => { if (dragId && dragId !== t.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; li.classList.add('over'); } },
     ondragleave: () => li.classList.remove('over'),
-    ondrop: e => { e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id); } },
+    ondrop: e => { e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id, t.date); } },
     h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': `${t.urgent ? '긴급 ' : ''}${t.ticket} ${t.title}`.trim(), html: ico(CHECK, 14), onclick: () => change(() => t.done = !t.done) }),
     // Firefox는 <button> 안에서 드래그가 시작되지 않아 div 사용
     editing ? editView(t) : h('div', { class: 'text', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(t); } }, 'data-k': 't' + t.id, title: `누르면 수정, 끌면 이동(달력에 놓으면 복사), 우클릭하면 긴급 ${t.urgent ? '해제' : '표시'}`, onclick: e => openEdit(t, !!e.target.closest('.m')) }, t.ticket && h('span', { class: 'tag' }, h('small', {}, t.ticket.slice(0, 2)), t.ticket.slice(3)), h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)));
   return li;
 }
-function drop(cat, beforeId) {
+function drop(cat, beforeId, date) {
   const id = dragId; dragId = null; $('list').classList.remove('dragging');
   if (!id || id === beforeId) return render();
   change(() => {
     const [t] = S.todos.splice(S.todos.findIndex(x => x.id === id), 1);
-    t.cat = cat;
+    t.cat = cat; t.date = date;
     const i = beforeId ? S.todos.findIndex(x => x.id === beforeId) : S.todos.length;
     S.todos.splice(i, 0, t);
-  });
+  }, date !== dragFrom && (date === FIXED ? '고정 할 일로 옮겼습니다.' : `${dayName(date)}로 옮겼습니다.`));
 }
-function openDraft(cat) { edit = null; draft = { pre: 'TA', num: '', text: '', ...draft, cat }; render(); document.querySelector('.draft .num').focus(); }
+function openDraft(cat, date) { edit = null; draft = { pre: 'TA', num: '', text: '', ...draft, cat, date }; render(); document.querySelector('.draft .num').focus(); }
 function draftTodo() {
-  const t = splitTicket({ id: uid(), date: sel, cat: draft.cat, title: draft.text.trim(), ticket: ticketOf(draft) || '', memo: '', done: false });
+  const t = splitTicket({ id: uid(), date: draft.date, cat: draft.cat, title: draft.text.trim(), ticket: ticketOf(draft) || '', memo: '', done: false });
   return t.title || t.ticket ? t : null;
 }
 // 입력칸 밖으로 포커스가 나가면 자동 저장. 누르던 버튼이 사라지지 않게 화면은 클릭이 끝난 뒤 갱신
@@ -744,7 +754,7 @@ function catDialog(c) {
     close(); change(() => c ? Object.assign(S.cats[i], { name: v, color: color.value }) : S.cats.push({ id: uid(), name: v, color: color.value }));
   } }, field('이름', name), field('색상', color),
     c && h('div', { class: 'two' }, h('button', { type: 'button', class: 'btn', disabled: i === 0, onclick: move(-1) }, '위로 이동'), h('button', { type: 'button', class: 'btn', disabled: i === S.cats.length - 1, onclick: move(1) }, '아래로 이동')),
-    c && cnt > 0 && h('p', {}, `삭제하면 모든 날짜의 할 일 ${cnt}개도 함께 삭제됩니다.`),
+    c && cnt > 0 && h('p', {}, `삭제하면 모든 날짜와 고정 할 일에서 ${cnt}개도 함께 삭제됩니다.`),
     h('div', { class: 'acts' }, c && h('button', { type: 'button', class: 'btn danger', onclick: () => {
       close(); if (draft && draft.cat === c.id) draft = null;
       change(() => { S.cats.splice(i, 1); S.todos = S.todos.filter(t => t.cat !== c.id); }, '카테고리를 삭제했습니다.');
