@@ -55,6 +55,25 @@ aside.stick{position:sticky;top:36px}
 .pin.link svg{display:block}
 .pin.link span{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;line-height:16px}
 .boardhead h2{margin-right:auto}
+#fan{position:fixed;inset:auto;margin:0;border:0;padding:14px;border-radius:18px;background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),0 16px 40px -10px #1c1a2e40;max-width:min(340px,calc(100vw - 16px));max-height:min(420px,calc(100vh - 16px));overflow:auto}
+#fan strong{display:block;font-size:13.5px;padding:0 42px 8px 6px;overflow-wrap:anywhere}
+.fanlinks{display:flex;flex-wrap:wrap;gap:4px}
+.fanlinks a{--i:color-mix(in srgb,var(--d) 34%,#fff);--b:color-mix(in srgb,var(--d) 78%,#fff);display:flex;flex-direction:column;align-items:center;gap:4px;width:92px;padding:8px 6px;border-radius:12px;color:inherit;text-decoration:none}
+.fanlinks a:hover{background:var(--soft)}
+.fanlinks svg{display:block}
+.fanlinks span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;font-weight:600;line-height:16px}
+.fanedit{position:absolute;top:11px;right:12px;font-size:12.5px;font-weight:600;color:var(--sub);padding:3px 6px;border-radius:7px}
+.fanedit:hover{background:var(--soft);color:var(--ink)}
+.linkbox{display:grid;gap:8px}
+.linkbox b{font-size:13px;font-weight:600;color:var(--sub)}
+.rows{display:grid;gap:8px;max-height:min(300px,40vh);overflow:auto;padding:3px;margin:-3px}
+.row{display:grid;grid-template-columns:1fr}
+.row .n,.row .x{display:none}
+.many .row{grid-template-columns:minmax(0,1fr) 112px 26px;gap:6px;align-items:center}
+.many .n{display:block}.many .x{display:grid;place-items:center;height:26px;border-radius:8px;color:var(--sub)}
+.x:hover{background:var(--soft);color:var(--red)}
+.more{justify-self:start;font-size:13.5px;font-weight:600;color:var(--acc);padding:3px 4px;border-radius:7px}
+.more:hover{background:var(--soft)}
 .addpin{font-size:13px;font-weight:600;color:var(--sub);padding:4px 7px;border-radius:8px}
 .addpin:hover{background:var(--soft);color:var(--ink)}
 .sheet{position:relative;display:flex;flex-direction:column;height:min(480px,calc(100vh - 80px));padding:28px 26px 20px;background:var(--p);border-radius:inherit}
@@ -149,10 +168,11 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .pre:hover{background:#dcd8f0}
 .ticket .num{width:36px;padding:2px 0}
 .num::placeholder{font-weight:500}
+.panel.over{box-shadow:0 0 0 2px var(--acc)}
 .fixedhead{font-size:16px;letter-spacing:-.02em;margin:28px 6px 12px}
 .empties{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0 8px}
 .empties:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
-.chip{display:flex;align-items:center;border-radius:20px}
+.chip{display:flex;align-items:center;border-radius:20px;padding-left:10px;margin-left:-10px}
 .chip.over{box-shadow:0 0 0 2px var(--c)}
 .chip .plus{width:28px;height:28px}
 .addcat{color:var(--sub);font-size:14px;font-weight:600;padding:4px 6px}
@@ -181,6 +201,7 @@ input[type=color]{height:48px;padding:6px}
 <main id="app" hidden><aside id="side"></aside><section id="list"></section></main>
 <dialog id="dlg"></dialog>
 <dialog id="memo" aria-label="메모"></dialog>
+<div id="fan" popover role="group"></div>
 <div id="toast" role="status" hidden></div>
 
 <script>
@@ -370,6 +391,7 @@ function showLock() {
   S = key = null; draft = edit = null;
   sessionStorage.removeItem(SESSION);
   if ($('dlg').open) $('dlg').close();
+  if (fanFor) $('fan').hidePopover();
   $('toast').hidden = true;
   $('app').hidden = true; $('side').replaceChildren(); $('list').replaceChildren();
   const first = !localStorage.getItem(STORE);
@@ -524,9 +546,16 @@ function renderList() {
 // 할 일 박스. date는 날짜 또는 FIXED(날짜와 상관없이 늘 보이는 할 일)
 function panelView(date, items) {
   const open = S.cats.filter(c => items.some(t => t.cat === c.id) || (draft && draft.cat === c.id && draft.date === date));
-  return h('div', { class: 'panel', 'data-box': date === FIXED ? 'fixed' : 'day' }, open.map(c => catView(c, items.filter(t => t.cat === c.id), date)),
+  // 다른 박스에서 끌어온 할 일은 박스 어디에 놓아도 원래 카테고리로 들어감. 카테고리 위에 놓으면 그 카테고리가 먼저 처리
+  const cross = () => dragId && dragFrom !== date;
+  const box = h('div', { class: 'panel', 'data-box': date === FIXED ? 'fixed' : 'day',
+    ondragenter: e => { if (cross()) e.preventDefault(); },
+    ondragover: e => { if (cross()) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; box.classList.add('over'); } },
+    ondragleave: e => { if (!box.contains(e.relatedTarget)) box.classList.remove('over'); },
+    ondrop: e => { e.preventDefault(); const t = cross() && S.todos.find(t => t.id === dragId); if (t) drop(t.cat, null, date); } }, open.map(c => catView(c, items.filter(t => t.cat === c.id), date)),
     h('div', { class: 'empties' }, S.cats.filter(c => !open.includes(c)).map(c => catView(c, null, date)),
       h('button', { class: 'addcat', onclick: () => catDialog(null) }, '+ 카테고리')));
+  return box;
 }
 function catView(c, items, date) {
   const k = date === FIXED ? 'f' : '';
@@ -650,6 +679,9 @@ const unit = v => Math.min(1, Math.max(0, Number(v) || 0)), row = v => Math.max(
 const PIN_H = 58, ROW = 65, BOARD_MIN = 12 + ROW * 5 - (ROW - PIN_H) + 12;
 // 링크: 웃는 얼굴의 브라우저 창 아이콘. 색은 링크마다 돌아가며 바뀜
 const LINK_ICON = '<svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.500" y="4.500" width="27" height="23.500" rx="7.500" fill="var(--i)"/><path d="M10 4.500h12a7.500 7.500 0 0 1 7.500 7.500H2.500A7.500 7.500 0 0 1 10 4.500z" fill="var(--b)"/><g fill="#fff"><circle cx="9" cy="8.400" r="1.150"/><circle cx="12.600" cy="8.400" r="1.150"/></g><g fill="#25233a"><circle cx="12" cy="17.8" r="1.45"/><circle cx="20" cy="17.8" r="1.45"/></g><path d="M14.200 19.7q1.800 1.700 3.600 0" fill="none" stroke="#25233a" stroke-width="1.300" stroke-linecap="round"/><g fill="#ff8fab" fill-opacity=".6"><ellipse cx="9" cy="20.400000000000002" rx="1.700" ry="1.100"/><ellipse cx="23" cy="20.400000000000002" rx="1.700" ry="1.100"/></g></svg>';
+// 링크 묶음: 창 두 개를 겹친 아이콘
+const STACK_ICON = '<svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><rect x="8.500" y="1.500" width="22" height="19" rx="6" fill="var(--b)" fill-opacity=".5"/><g transform="translate(-.5 5) scale(.84)"><rect stroke="#fafafb" stroke-width="2.400" paint-order="stroke" x="2.500" y="4.500" width="27" height="23.500" rx="7.500" fill="var(--i)"/><path d="M10 4.500h12a7.500 7.500 0 0 1 7.500 7.500H2.500A7.500 7.500 0 0 1 10 4.500z" fill="var(--b)"/><g fill="#fff"><circle cx="9" cy="8.400" r="1.150"/><circle cx="12.600" cy="8.400" r="1.150"/></g><g fill="#25233a"><circle cx="12" cy="17.8" r="1.45"/><circle cx="20" cy="17.8" r="1.45"/></g><path d="M14.200 19.7q1.800 1.700 3.600 0" fill="none" stroke="#25233a" stroke-width="1.300" stroke-linecap="round"/><g fill="#ff8fab" fill-opacity=".6"><ellipse cx="9" cy="20.400000000000002" rx="1.700" ry="1.100"/><ellipse cx="23" cy="20.400000000000002" rx="1.700" ry="1.100"/></g></g></svg>';
+const linksOf = p => Array.isArray(p.links) && p.links.length > 1 ? p.links : null;
 // http, https 주소만 허용. 앞을 생략하면 붙여줌. 잘못된 주소면 null
 function cleanUrl(v) {
   v = String(v || '').trim(); if (!v || /\s/.test(v)) return null;
@@ -657,18 +689,60 @@ function cleanUrl(v) {
   if (!full) { if (/^[a-z][\w+.-]*:\/\//i.test(v)) return null; v = (/^(localhost|\d+\.\d+\.\d+\.\d+)([:/]|$)/i.test(v) ? 'http://' : 'https://') + v; }
   try { const u = new URL(v); return /^https?:$/.test(u.protocol) && (full || u.hostname.includes('.') || u.port || u.hostname === 'localhost') ? u.href : null; } catch { return null; }
 }
-const activate = p => { if (!p.url) return openMemo(p); const u = cleanUrl(p.url); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else linkDialog(p); };
-function linkDialog(p) { // p가 없으면 새 링크
-  const url = h('input', { value: p ? p.url : '', placeholder: 'https://', inputmode: 'url', autocomplete: 'off', spellcheck: 'false' });
-  const name = h('input', { value: p ? p.text : '', placeholder: '비우면 사이트 주소로 표시', autocomplete: 'off' }), err = h('p', { class: 'err', role: 'alert' });
+const hostOf = u => new URL(u).host.replace(/^www\./, '');
+const activate = p => {
+  if (!p.url) return openMemo(p);
+  if (linksOf(p)) return setTimeout(() => { if (S) openFan(p); }); // 같은 클릭이 '바깥 클릭'으로 처리돼 닫히지 않게 다음 순서로
+  const u = cleanUrl(p.url); if (u) window.open(u, '_blank', 'noopener,noreferrer'); else linkDialog(p);
+};
+// 링크 묶음을 누르면 옆에 아이콘이 펼쳐짐. 바깥을 누르거나 Esc로 닫힘
+let fanFor = null;
+$('fan').addEventListener('toggle', e => { if (e.newState === 'closed') { fanFor = null; $('fan').replaceChildren(); } });
+function openFan(p) {
+  const fan = $('fan'), pin = document.querySelector(`[data-k="n${CSS.escape(p.id)}"]`), links = linksOf(p); if (!pin) return;
+  fan.setAttribute('aria-label', p.text);
+  fan.replaceChildren(h('strong', {}, p.text), h('div', { class: 'fanlinks' }, links.map((l, i) => {
+    const u = cleanUrl(l.url); if (!u) return null;
+    return h('a', { href: u, target: '_blank', rel: 'noopener noreferrer', title: `${l.text}\n${u}`, style: paperStyle({ color: ((p.color > 0 ? p.color : 0) + i) % PAPER.length }), onclick: () => setTimeout(() => fan.hidePopover()) }, h('i', { html: LINK_ICON }), h('span', {}, l.text));
+  })), h('button', { class: 'fanedit', onclick: () => { fan.hidePopover(); linkDialog(p); } }, '수정'));
+  fan.showPopover(); fanFor = p.id;
+  const a = pin.getBoundingClientRect(), b = fan.getBoundingClientRect(), gap = 8, fit = (v, size, max) => Math.max(gap, Math.min(v, max - size - gap));
+  fan.style.left = fit(a.left + a.width / 2 - b.width / 2, b.width, innerWidth) + 'px';
+  fan.style.top = fit(a.bottom + gap + b.height > innerHeight ? a.top - gap - b.height : a.bottom + gap, b.height, innerHeight) + 'px';
+  fan.querySelector('a')?.focus({ preventScroll: true });
+}
+function linkDialog(p) { // p가 없으면 새 링크. 주소를 두 개 이상 넣으면 묶음이 됨
+  const name = h('input', { value: p ? p.text : '', placeholder: '비우면 자동으로 정해짐', autocomplete: 'off' }), err = h('p', { class: 'err', role: 'alert' });
+  const rows = h('div', { class: 'rows' });
+  const count = () => rows.classList.toggle('many', rows.children.length > 1);
+  const addRow = (l, focus) => {
+    const url = h('input', { class: 'u', 'aria-label': '주소', value: l ? l.url : '', placeholder: 'https://', inputmode: 'url', autocomplete: 'off', spellcheck: 'false',
+      onpaste: e => { // 여러 줄을 붙여넣으면 줄마다 나눠 담음
+        const list = e.clipboardData.getData('text').split(/\s+/).filter(Boolean);
+        if (list.length < 2 || !list.every(cleanUrl)) return;
+        e.preventDefault(); if (!url.value.trim()) url.value = list.shift();
+        list.forEach(v => addRow({ url: v, text: '' }));
+      } });
+    const text = h('input', { class: 'n', 'aria-label': '링크 이름', value: l ? l.text : '', placeholder: '이름', autocomplete: 'off' });
+    const row = h('div', { class: 'row' }, url, text, h('button', { type: 'button', class: 'x', 'aria-label': '이 주소 빼기', html: ico('M4 4l8 8M12 4l-8 8', 13), onclick: () => { row.remove(); count(); } }));
+    rows.append(row); count(); if (focus) url.focus();
+  };
+  if (p) (linksOf(p) || [{ url: p.url, text: p.text }]).forEach(l => addRow(l)); else addRow();
   dialog(p ? '링크 수정' : '링크 붙이기', h('form', { onsubmit: e => {
-    e.preventDefault(); const u = cleanUrl(url.value);
-    if (!u) { err.textContent = '주소를 확인해 주세요. 예: https://example.com'; return url.focus(); }
-    const v = { url: u, text: name.value.trim() || new URL(u).host.replace(/^www\./, '') };
+    e.preventDefault(); err.textContent = '';
+    const links = [];
+    for (const row of rows.children) {
+      const u = row.querySelector('.u'), v = cleanUrl(u.value);
+      if (!u.value.trim() && rows.children.length > 1) continue; // 빈 줄은 무시
+      if (!v) { err.textContent = '주소를 확인해 주세요. 예: https://example.com'; return u.focus(); }
+      links.push({ url: v, text: row.querySelector('.n').value.trim() || hostOf(v) });
+    }
+    if (!links.length) { err.textContent = '주소를 하나 이상 입력해 주세요.'; return rows.querySelector('.u').focus(); }
+    const many = links.length > 1, v = { url: links[0].url, text: name.value.trim() || (many ? `링크 ${links.length}개` : hostOf(links[0].url)), links: many ? links : undefined };
     close(); change(() => { const q = p && pins().find(q => q.id === p.id); if (q) Object.assign(q, v); else pins().push({ ...newPin(true), ...v }); });
-  } }, field('주소', url), field('이름', name), err,
+  } }, h('div', { class: 'linkbox' }, h('b', {}, '주소'), rows, h('button', { type: 'button', class: 'more', onclick: () => addRow(null, true) }, '+ 주소 추가')), field('아이콘 이름', name), err,
     h('div', { class: 'acts' }, p && h('button', { type: 'button', class: 'btn danger', onclick: () => { close(); removePin(p.id, { ...p }); } }, '삭제'), h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn main' }, p ? '저장' : '붙이기'))));
-  url.focus();
+  rows.querySelector('.u').focus();
 }
 const boardHeight = () => Math.max(BOARD_MIN, ...pins().map(p => row(p.y) + PIN_H + 24));
 function boardView() {
@@ -685,11 +759,12 @@ function newPin(link) { // 겹치지 않는 첫 빈자리. 꽉 찼으면 아래�
 }
 function toFront(id) { const i = pins().findIndex(p => p.id === id); if (i >= 0) pins().push(pins().splice(i, 1)[0]); }
 function pinView(p) {
-  const el = h('div', { class: p.url ? 'pin link' : 'pin', role: p.url ? 'link' : 'button', tabindex: '0', 'data-k': 'n' + p.id, 'aria-label': (p.url ? '링크: ' : '메모: ') + p.text.slice(0, 40), title: p.url ? `${p.text}\n${p.url}\n우클릭하면 수정` : null, style: `${paperStyle(p)}--x:${unit(p.x)};--y:${row(p.y)}`,
+  const el = h('div', { class: p.url ? 'pin link' : 'pin', role: p.url ? 'link' : 'button', tabindex: '0', 'data-k': 'n' + p.id, 'aria-label': (p.url ? '링크: ' : '메모: ') + p.text.slice(0, 40), title: p.url ? `${p.text}\n${linksOf(p) ? linksOf(p).map(l => '· ' + l.text).join('\n') : p.url}\n우클릭하면 수정` : null, style: `${paperStyle(p)}--x:${unit(p.x)};--y:${row(p.y)}`,
     oncontextmenu: e => { if (p.url) { e.preventDefault(); linkDialog(p); } },
-    onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(p); } } }, p.url && h('i', { html: LINK_ICON, style: 'flex:none' }), h('span', {}, p.text));
+    onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(p); } } }, p.url && h('i', { html: linksOf(p) ? STACK_ICON : LINK_ICON, style: 'flex:none' }), h('span', {}, p.text));
   el.addEventListener('pointerdown', e => {
     if (e.button) return;
+    const wasOpen = fanFor === p.id; // 펼쳐진 상태에서 다시 누르면 닫기만
     const board = el.parentElement, w = board.clientWidth - 124, maxY = board.clientHeight - PIN_H - 24, sx = e.clientX, sy = e.clientY, x0 = unit(p.x), y0 = row(p.y);
     let x = x0, y = y0, moved = false;
     el.setPointerCapture(e.pointerId);
@@ -703,7 +778,7 @@ function pinView(p) {
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end);
       const q = S && pins().find(q => q.id === p.id); if (!q) return;
       if (ev.type === 'pointercancel') return render();
-      if (moved) change(() => { q.x = x; q.y = y; toFront(q.id); }); else activate(q);
+      if (moved) change(() => { q.x = x; q.y = y; toFront(q.id); }); else if (!wasOpen) activate(q);
     };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   });
