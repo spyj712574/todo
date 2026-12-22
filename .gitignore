@@ -1,0 +1,3 @@
+# 할 일 데이터와 백업 파일은 올리지 않음
+todo-data*.json
+todo-backup*.json

@@ -4,93 +4,113 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src data:; base-uri 'none'; form-action 'none'">
 <title>할 일</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231c1d21'/%3E%3Cpath d='M9 16.5l5 5 9-11' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235a4fdc'/%3E%3Cpath d='M9 16.5l5 5 9-11' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
 <style>
-:root{--ink:#1c1d21;--sub:#6c6f78;--line:#e6e7eb;--soft:#f3f4f6;--off:#d5d8de;--red:#d92f3c;--blue:#1b6fd8}
+:root{--ink:#25233a;--sub:#6d6a85;--line:#e7e5f2;--soft:#f3f2fa;--bg:#efeefa;--acc:#5a4fdc;--red:#cf2f4a;--blue:#2563c9;--shadow:0 1px 2px #2a245a0a,0 10px 30px -12px #2a245a24}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;color:var(--ink);background:#fff;font:15px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
-button,input,textarea,select{font:inherit;color:inherit}
+body{margin:0;min-height:100vh;color:var(--ink);background:var(--bg);font:15px/1.5 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
-:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-.btn{padding:8px 14px;border-radius:10px;background:var(--soft);font-weight:600}
-.btn:hover{background:#e9eaee}
-.btn.main{background:var(--ink);color:#fff}
-.btn.main:hover{background:#34363d}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{padding:9px 15px;border-radius:12px;background:var(--soft);font-weight:600;transition:background .15s}
+.btn:hover{background:#e8e6f5}
+.btn.main{background:var(--acc);color:#fff}
+.btn.main:hover{background:#4a3fc8}
 .btn.danger{color:var(--red)}
-.btn:disabled{opacity:.5;cursor:default}
+.btn:disabled{opacity:.45;cursor:default}
 
 #lock{min-height:100vh;display:grid;place-items:center;padding:24px}
-#lock form{width:100%;max-width:320px;display:grid;gap:12px}
-#lock h1{font-size:22px;margin:0}
-#lock p{margin:0;color:var(--sub);font-size:14px}
-.links{display:flex;gap:16px;font-size:13px;color:var(--sub)}
-.links button{text-decoration:underline;text-underline-offset:3px}
-input,textarea,select{width:100%;padding:10px 12px;border:1px solid #c9ccd3;border-radius:10px;background:#fff}
+#lock form{width:100%;max-width:360px;display:grid;gap:12px;background:#fff;border-radius:28px;padding:36px 32px 28px;box-shadow:var(--shadow)}
+#lock h1{font-size:22px;margin:0;text-align:center;letter-spacing:-.03em}
+#lock p{margin:0;color:var(--sub);font-size:14px;text-align:center;word-break:keep-all}
+#lock .btn{padding:12px}
+.links{display:flex;gap:18px;justify-content:center;font-size:13px;color:var(--sub)}
+.links button:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+input,textarea,select{width:100%;padding:11px 13px;border:1.5px solid #d3d0e4;border-radius:12px;background:#fff}
+input:focus,textarea:focus,select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px #5a4fdc26}
 .err{color:var(--red)!important;font-size:14px;min-height:21px}
 
-#app{max-width:1040px;margin:0 auto;padding:36px 24px 80px;display:grid;grid-template-columns:350px minmax(0,1fr);gap:56px;align-items:start}
-aside{position:sticky;top:36px}
-.calhead{display:flex;align-items:center;gap:6px;margin-bottom:16px}
-.calhead h1{font-size:19px;margin:0;flex:1}
-.icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;border:1px solid var(--line)}
-.icon:hover{background:var(--soft)}
-.today{height:34px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;font-weight:600}
-.today:hover{background:var(--soft)}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);row-gap:6px;text-align:center}
-.cal span{font-size:12px;color:var(--sub);padding-bottom:4px}
-.cal .sun{color:var(--red)}.cal .sat{color:var(--blue)}
-.day{padding:4px 0;border-radius:10px;display:grid;justify-items:center;gap:2px;font-size:13px}
-.day:hover{background:var(--soft)}
-.day b{font-weight:500;min-width:26px;line-height:22px;border-radius:7px}
-.day.now b{font-weight:800;text-decoration:underline;text-underline-offset:3px}
-.day.sel b{background:var(--ink);color:#fff;font-weight:700;text-decoration:none}
-.foot{display:flex;gap:8px;margin-top:20px}
-.foot .btn{font-size:13px}
+#app{max-width:1120px;margin:0 auto;padding:36px 24px 80px;display:grid;grid-template-columns:372px minmax(0,1fr);gap:28px;align-items:start}
+aside{position:sticky;top:36px;background:#fff;border-radius:26px;padding:24px 22px 20px;box-shadow:var(--shadow)}
+.calhead{display:flex;align-items:center;gap:4px;margin:0 0 18px 6px}
+.calhead h1{font-size:20px;margin:0;flex:1;letter-spacing:-.03em}
+.icon{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--sub)}
+.today{height:34px;padding:0 12px;border-radius:11px;font-size:13px;font-weight:650;color:var(--acc)}
+.icon:hover,.today:hover{background:var(--soft)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.wd{font-size:12px;font-weight:600;color:var(--sub);padding-bottom:4px}
+.sun{color:var(--red)}.sat{color:var(--blue)}
+.day{position:relative;aspect-ratio:1;border-radius:14px;display:grid;place-items:center;font-size:14px}
+.day:hover{background:#e8e6f5}
+.day i{position:absolute;inset:0;border-radius:inherit}
+.day b{position:relative;font-weight:550;font-variant-numeric:tabular-nums}
+.day.now b{font-weight:850;color:var(--acc)}
+.day.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc)}
+.day em{position:absolute;bottom:6px;width:5px;height:5px;border-radius:50%;background:var(--acc)}
+.foot{display:flex;gap:8px;margin-top:14px}
+.foot .btn{font-size:13px;color:var(--sub);background:none;padding:6px 8px}
+.foot .btn:hover{color:var(--ink)}
 
-.dayhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:34px;margin-bottom:20px}
-.dayhead h2{font-size:19px;margin:0}
+.file{display:block;margin:6px 8px 0;font-size:13px;color:var(--sub);text-align:left;overflow-wrap:anywhere}
+button.file{font-weight:600;color:var(--acc)}button.file:hover{text-decoration:underline;text-underline-offset:3px}
+.file.ok{color:#2b7a4b}.file.bad{color:var(--red)}
+.dayhead{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:6px 4px 22px}
+.dayhead .what{flex:1;min-width:200px}
+.dayhead h2{font-size:25px;line-height:1.25;margin:0;letter-spacing:-.035em}
 .dayhead small{color:var(--sub);font-size:14px}
-.dayhead .btn{margin-left:auto;font-size:13px}
-.cat{margin-bottom:18px;border-radius:12px}
-.cat.over{background:var(--soft)}
-.cathead{display:inline-flex;align-items:center;background:var(--soft);border-radius:12px;padding:4px}
-.cathead .name{padding:4px 10px;font-weight:700;display:flex;align-items:center;gap:8px}
-.dot{width:11px;height:11px;border-radius:4px;flex:none}
-.plus{width:28px;height:28px;border-radius:9px;background:#fff;display:grid;place-items:center}
-.plus:hover{background:var(--ink);color:#fff}
-ul{list-style:none;margin:0;padding:0}
-.todo{display:flex;gap:10px;padding:7px 4px;border-radius:10px;align-items:flex-start}
-.todo.over{box-shadow:0 -2px 0 var(--blue)}
-.check{width:24px;height:24px;border-radius:8px;background:var(--off);flex:none;display:grid;place-items:center;color:#fff}
-.check svg{opacity:0}.check[aria-checked=true] svg{opacity:1}
-.check:hover svg{opacity:.8}
+.dayhead .btn{font-size:13px;background:none;color:var(--acc);padding:6px 8px}
+.dayhead .btn:hover{background:#e3e0f6}
+.photo{width:64px;height:64px;border-radius:20px;background:#fff;overflow:hidden;flex:none}
+.photo img{display:block;width:100%;height:100%;object-fit:contain}
+.panel{background:#fff;border-radius:26px;padding:8px 22px 14px;box-shadow:var(--shadow)}
+.cat{padding:14px 0 10px}
+.cat.over{box-shadow:inset 0 0 0 2px var(--c);border-radius:14px}
+.cathead{display:flex;align-items:center;gap:4px}
+.name{font-weight:700;font-size:14px;color:color-mix(in srgb,var(--c) 58%,var(--ink));background:color-mix(in srgb,var(--c) 15%,#fff);padding:4px 12px;border-radius:20px}
+.name:hover{background:color-mix(in srgb,var(--c) 25%,#fff)}
+.plus{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}
+.plus:hover{background:color-mix(in srgb,var(--c) 15%,#fff);color:var(--ink)}
+ul{list-style:none;margin:6px 0 0;padding:0}
+.todo{display:flex;gap:12px;padding:8px;margin:0 -4px;border-radius:13px;align-items:flex-start}
+.todo:hover{background:#f8f7fd}
+.todo.over{box-shadow:0 -2px 0 var(--c)}
+.check{width:23px;height:23px;border-radius:9px;border:2px solid color-mix(in srgb,var(--c) 55%,#fff);flex:none;display:grid;place-items:center;color:var(--c);transition:background .15s}
+.check svg{opacity:0}
+.check:hover{background:color-mix(in srgb,var(--c) 15%,#fff)}.check:hover svg{opacity:1}
+.check[aria-checked=true]{background:var(--c);border-color:var(--c);color:#fff}.check[aria-checked=true] svg{opacity:1}
 .text{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;border-radius:6px}
-.text:hover .t{text-decoration:underline;text-decoration-color:#b9bcc4;text-underline-offset:4px}
-.text .m{display:block;font-size:13px;color:var(--sub);white-space:pre-wrap}
-.draft{display:flex;gap:8px;padding:7px 4px}
-.draft input{padding:6px 2px;border:0;border-bottom:2px solid var(--ink);border-radius:0}
-.draft input:focus{outline:0}
+.done .t{color:var(--sub)}
+.text .m{display:block;font-size:13px;color:var(--sub);white-space:pre-wrap;margin-top:1px}
+.draft{display:flex;gap:8px;padding:10px 4px 4px}
 .draft .btn{flex:none}
-.addcat{color:var(--sub);font-size:14px;font-weight:600;padding:6px 4px}
-.addcat:hover{color:var(--ink)}
+.empties{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0 8px}
+.empties:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
+.chip{display:flex;align-items:center;border-radius:20px}
+.chip.over{box-shadow:0 0 0 2px var(--c)}
+.chip .plus{width:28px;height:28px}
+.addcat{color:var(--sub);font-size:14px;font-weight:600;padding:4px 6px}
+.addcat:hover{color:var(--acc)}
 
-dialog{border:0;border-radius:18px;padding:24px;width:min(420px,calc(100vw - 32px));box-shadow:0 20px 60px #0003;color:var(--ink)}
-dialog::backdrop{background:#1c1d2166}
-dialog h3{margin:0 0 16px;font-size:18px}
-dialog form{display:grid;gap:14px}
-dialog label{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--sub)}
+dialog{border:0;border-radius:26px;padding:28px;width:min(440px,calc(100vw - 32px));box-shadow:0 24px 70px #1d184a40;color:var(--ink)}
+dialog::backdrop{background:#25204d73}
+dialog h3{margin:0 0 18px;font-size:20px;letter-spacing:-.03em}
+dialog form{display:grid;gap:15px}
+dialog label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--sub)}
 dialog label>*{font-size:15px;font-weight:400;color:var(--ink)}
-dialog p{margin:0;font-size:14px;color:var(--sub)}
+dialog p{margin:0;font-size:14px;color:var(--sub);word-break:keep-all}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.acts{display:flex;gap:8px;margin-top:4px}.acts .gap{flex:1}
-input[type=color]{height:44px;padding:5px}
-.stack{display:grid;gap:8px}.stack .btn{text-align:left;padding:12px 14px}
-#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:11px 18px;display:flex;gap:16px;font-size:14px;max-width:calc(100vw - 32px)}
-#toast button{font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
-@media(max-width:820px){#app{grid-template-columns:minmax(0,1fr);gap:32px;padding:20px 16px 80px}aside{position:static}}
+.two input,.two select{height:48px}
+.acts{display:flex;gap:8px;margin-top:6px}.acts .gap{flex:1}
+input[type=color]{height:48px;padding:6px}
+.stack{display:grid;gap:8px}.stack>.btn{text-align:left;padding:13px 16px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:16px;padding:12px 20px;display:flex;gap:16px;font-size:14px;max-width:calc(100vw - 32px);box-shadow:0 12px 34px #1d184a40}
+#toast button{font-weight:700;color:#c9c3ff;white-space:nowrap}
+@media(max-width:860px){#app{grid-template-columns:minmax(0,1fr);padding:16px 14px 80px}aside{position:static}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -101,7 +121,7 @@ input[type=color]{height:44px;padding:5px}
 
 <script>
 'use strict';
-const STORE = 'todo.vault.v1', SESSION = 'todo.key.v1', ITER = 600000;
+const STORE = 'todo.vault.v1', SESSION = 'todo.key.v1', SYNCED = 'todo.synced.v1', ITER = 600000;
 const DEFAULT_CATS = [['일정','#f2609a'],['확인건','#5b4be0'],['CS','#e0a800'],['배포','#3b9b5f'],['QA','#a855f0'],['작업중 카드','#ec4757'],['작업카드','#1a9fe6']];
 const $ = id => document.getElementById(id);
 const uid = () => crypto.randomUUID();
@@ -113,6 +133,7 @@ const WD = ['일','월','화','수','목','금','토'];
 
 let S = null, key = null, salt = null, iter = ITER;
 let sel = today(), view = sel.slice(0, 7), draft = null, dragId = null, saving = Promise.resolve();
+let fh = null, fileState = 'none', lastT = 0; // 저장 파일 핸들, 상태, 마지막 저장 시각
 
 /* ---------- DOM ---------- */
 function h(tag, props, ...kids) {
@@ -152,7 +173,9 @@ function save() {
     if (!key || !S) return;
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(S)));
-    localStorage.setItem(STORE, JSON.stringify({ v: 1, iter, salt: b64(salt), iv: b64(iv), data: b64(data) }));
+    lastT = Math.max(Date.now(), lastT + 1);
+    localStorage.setItem(STORE, JSON.stringify({ v: 1, t: lastT, iter, salt: b64(salt), iv: b64(iv), data: b64(data) }));
+    await syncFile();
   }).catch(() => toast('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.'));
   return saving;
 }
@@ -166,6 +189,86 @@ async function setPassword(pw) {
   await save();
 }
 const readVault = () => JSON.parse(localStorage.getItem(STORE));
+
+/* ---------- 로컬 파일 저장 (Chrome, Edge) ---------- */
+const canFile = 'showSaveFilePicker' in window;
+const FILE_TYPES = [{ description: '할 일 데이터', accept: { 'application/json': ['.json'] } }];
+const isVault = v => v && v.data && v.salt && v.iv && v.iter;
+// 파일 핸들은 localStorage에 넣을 수 없어 IndexedDB에 보관
+const idb = (mode, fn) => new Promise((ok, no) => {
+  const q = indexedDB.open('todo', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('kv');
+  q.onerror = () => no(q.error);
+  q.onsuccess = () => { const db = q.result, tx = db.transaction('kv', mode), a = fn(tx.objectStore('kv')); tx.oncomplete = () => { db.close(); ok(a.result); }; tx.onabort = () => { db.close(); no(tx.error); }; };
+});
+async function loadHandle() { if (canFile) try { fh = await idb('readonly', s => s.get('file')) || null; } catch { fh = null; } }
+async function setHandle(x) {
+  fh = x; fileState = 'none';
+  try { await idb('readwrite', s => x ? s.put(x, 'file') : s.delete('file')); } catch {}
+}
+async function readFile() {
+  const text = await (await fh.getFile()).text();
+  if (!text.trim()) return null;
+  const v = JSON.parse(text); if (!isVault(v)) throw new Error('format');
+  return v;
+}
+async function granted(ask) {
+  const o = { mode: 'readwrite' };
+  if (await fh.queryPermission(o) === 'granted') return true;
+  return !!ask && await fh.requestPermission(o) === 'granted';
+}
+const localSynced = () => Number(localStorage.getItem(SYNCED)) === lastT;
+function setFileState(x) {
+  if (x === fileState) return;
+  fileState = x; if (S) renderSide();
+  if (x === 'error') toast('파일에 저장하지 못했습니다. 할 일은 브라우저에 저장되어 있습니다.');
+}
+async function syncFile(ask) {
+  if (!fh || !S) return setFileState('none');
+  try {
+    if (!await granted(ask)) return setFileState('ask');
+    const f = await readFile();
+    if (f && (f.t || 0) > lastT) { // 다른 브라우저가 먼저 저장한 경우 덮어쓰지 않음
+      if (localSynced()) return await adopt(f);
+      return setFileState('conflict');
+    }
+    if (!f || (f.t || 0) < lastT) {
+      const w = await fh.createWritable();
+      await w.write(localStorage.getItem(STORE)); await w.close();
+    }
+    localStorage.setItem(SYNCED, lastT); setFileState('ok');
+  } catch { setFileState('error'); }
+}
+async function adopt(f) {
+  let d; try { d = await decrypt(f, key); } catch { return showLock(); } // 비밀번호가 바뀐 경우
+  S = d; lastT = f.t || 0; draft = null;
+  localStorage.setItem(STORE, JSON.stringify(f)); localStorage.setItem(SYNCED, lastT);
+  fileState = 'ok'; render();
+}
+const queueSync = ask => saving = saving.then(() => syncFile(ask));
+async function connectFile() {
+  let x; try { x = await showSaveFilePicker({ suggestedName: 'todo-data.json', types: FILE_TYPES }); } catch (e) { if (e.name !== 'AbortError') toast('파일을 만들 수 없습니다. 다른 폴더를 선택해 주세요.'); return; }
+  await saving; await setHandle(x); if ($('dlg').open) close();
+  await save(); if (fileState === 'ok') toast(`이제 ${x.name} 파일에 자동 저장됩니다.`);
+}
+async function openFile() {
+  let x, v; try { [x] = await showOpenFilePicker({ types: FILE_TYPES }); } catch { return; }
+  try { v = JSON.parse(await (await x.getFile()).text()); if (!isVault(v)) throw 0; } catch { return toast('이 앱의 저장 파일이 아닙니다.'); }
+  restoreDialog(v, x);
+}
+function conflictDialog() {
+  dialog('파일이 다른 곳에서 바뀌었습니다', h('div', { class: 'stack' },
+    h('p', {}, '파일에는 다른 브라우저에서 저장한 내용이 있고, 이 브라우저에도 파일에 저장하지 못한 변경이 있습니다. 어느 쪽을 남길까요?'),
+    h('button', { class: 'btn', onclick: async () => { close(); await saving; try { await adopt(await readFile()); } catch { setFileState('error'); } } }, '파일 내용 불러오기'),
+    h('button', { class: 'btn', onclick: async () => { close(); await saving; try { lastT = Math.max(lastT, (await readFile())?.t || 0); await save(); } catch { setFileState('error'); } } }, '지금 화면 내용으로 덮어쓰기')));
+}
+function fileLine() {
+  if (!canFile) return h('p', { class: 'file' }, '이 브라우저는 파일 저장을 지원하지 않습니다.');
+  const [cls, text, fn] = { none: ['', '파일에 자동 저장하기', connectFile], ok: ['ok', `${fh && fh.name}에 저장됨`, settingsDialog],
+    ask: ['bad', '파일 저장이 멈춤 · 다시 연결', () => queueSync(true)], conflict: ['bad', '파일 내용이 다름 · 확인하기', conflictDialog],
+    error: ['bad', '파일 저장 실패 · 확인하기', settingsDialog] }[fileState];
+  return h('button', { class: 'file ' + cls, 'data-k': 'file', onclick: fn }, text);
+}
 
 /* ---------- 잠금 화면 ---------- */
 function showLock() {
@@ -187,19 +290,25 @@ function showLock() {
     try {
       if (first) {
         S = { cats: DEFAULT_CATS.map(([name, color]) => ({ id: uid(), name, color })), todos: [] };
+        await setHandle(null); lastT = 0; // 새로 시작할 때 예전 파일을 덮어쓰지 않도록 연결 해제
         await setPassword(pw.value);
       } else {
-        const r = await openVault(readVault(), pw.value);
+        let v = readVault(), r = null; lastT = v.t || 0;
+        if (fh) try { // 파일이 더 최신이면 파일 내용으로 열기
+          const f = await granted(true) && await readFile();
+          if (f && (f.t || 0) > lastT && localSynced()) { r = await openVault(f, pw.value); lastT = f.t; localStorage.setItem(STORE, JSON.stringify(f)); localStorage.setItem(SYNCED, lastT); }
+        } catch {}
+        r ||= await openVault(v, pw.value);
         S = r.data; await useKey(r.k, r.s, r.it);
       }
-      showApp();
+      showApp(); queueSync();
     } catch { err.textContent = '비밀번호가 맞지 않습니다.'; go.disabled = false; pw.select(); }
   } },
     h('h1', {}, first ? '비밀번호 만들기' : '할 일'),
     first && h('p', {}, '이 비밀번호로 할 일을 암호화합니다. 잊으면 복구할 수 없습니다.'),
     pw, pw2, go, err,
     h('div', { class: 'links' },
-      h('button', { type: 'button', onclick: pickBackup }, '백업 파일로 복원'),
+      canFile ? h('button', { type: 'button', onclick: openFile }, '저장 파일 열기') : h('button', { type: 'button', onclick: pickBackup }, '백업 파일로 복원'),
       !first && h('button', { type: 'button', onclick: resetDialog }, '비밀번호를 잊었어요')));
   $('lock').replaceChildren(form); $('lock').hidden = false; pw.focus();
 }
@@ -211,20 +320,15 @@ async function lock() { await saving; showLock(); }
 
 /* ---------- 화면 ---------- */
 const safeColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#888888';
-function ring(items) {
-  const n = items.length, left = items.filter(t => !t.done).length, C = 100;
-  let arcs = '', at = 0;
-  if (n) for (const c of S.cats) for (const done of [true, false]) {
-    const cnt = items.filter(t => t.cat === c.id && t.done === done).length;
-    if (!cnt) continue;
-    const len = cnt / n * C;
-    arcs += `<circle cx="15" cy="15" r="11.5" pathLength="100" stroke="${safeColor(c.color)}" stroke-opacity="${done ? 1 : .3}" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-at}"/>`;
-    at += len;
-  }
-  const mid = !n ? '' : left ? `<text x="15" y="19" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${left}</text>`
-    : '<path d="M10.5 15.5l3 3 6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
-  return `<svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true"><g stroke-width="5" transform="rotate(-90 15 15)">${arcs || '<circle cx="15" cy="15" r="11.5" stroke="#eceef1"/>'}</g>${mid}</svg>`;
+const catsOf = items => S.cats.filter(c => items.some(t => t.cat === c.id));
+// 날짜 칸: 모두 끝낸 날은 색으로 채우고, 남은 일이 있으면 점 하나
+function mark(items) {
+  if (!items.length) return null;
+  if (items.some(t => !t.done)) return h('em');
+  const cs = catsOf(items).slice(0, 2).map(c => `color-mix(in srgb,${safeColor(c.color)} 38%,#fff)`);
+  return h('i', { style: `background:linear-gradient(120deg,${cs[0]},${cs[1] || cs[0]})` });
 }
+const photo = () => typeof S.photo === 'string' && S.photo.startsWith('data:image/') ? S.photo : null;
 function change(fn, undoText) {
   const before = undoText && JSON.stringify(S);
   fn(); save(); render();
@@ -246,14 +350,14 @@ function renderSide() {
   const [y, m] = view.split('-').map(Number), now = today();
   const byDay = {};
   for (const t of S.todos) if (t.date.startsWith(view)) (byDay[t.date] ||= []).push(t);
-  const cells = WD.map((w, i) => h('span', { class: i === 0 ? 'sun' : i === 6 ? 'sat' : '' }, w));
+  const cells = WD.map((w, i) => h('span', { class: 'wd ' + (i === 0 ? 'sun' : i === 6 ? 'sat' : '') }, w));
   for (let i = new Date(y, m - 1, 1).getDay(); i > 0; i--) cells.push(h('i'));
   for (let d = 1, last = new Date(y, m, 0).getDate(); d <= last; d++) {
     const id = `${view}-${pad(d)}`, items = byDay[id] || [], w = new Date(y, m - 1, d).getDay();
     const left = items.filter(t => !t.done).length;
     const note = !items.length ? '할 일 없음' : left ? `${left}개 남음` : '모두 완료';
-    cells.push(h('button', { class: `day${id === sel ? ' sel' : ''}${id === now ? ' now' : ''}`, 'data-k': 'd' + id, 'aria-label': `${m}월 ${d}일, ${note}`, 'aria-pressed': String(id === sel), onclick: () => pick(id) },
-      h('span', { html: ring(items), style: 'padding:0;height:30px;color:var(--ink)' }),
+    cells.push(h('button', { class: `day${id === sel ? ' sel' : ''}${id === now ? ' now' : ''}`, 'data-k': 'd' + id, title: note, 'aria-label': `${m}월 ${d}일, ${note}`, 'aria-pressed': String(id === sel), onclick: () => pick(id) },
+      mark(items),
       h('b', { class: w === 0 ? 'sun' : w === 6 ? 'sat' : '' }, String(d))));
   }
   $('side').replaceChildren(
@@ -264,39 +368,42 @@ function renderSide() {
     h('div', { class: 'cal' }, cells),
     h('div', { class: 'foot' },
       h('button', { class: 'btn', onclick: settingsDialog }, '백업 및 설정'),
-      h('button', { class: 'btn', onclick: lock }, '잠그기')));
+      h('button', { class: 'btn', onclick: lock }, '잠그기')),
+    fileLine());
 }
 function renderList() {
-  const items = S.todos.filter(t => t.date === sel), d = parseDay(sel), now = today();
+  const items = S.todos.filter(t => t.date === sel), d = parseDay(sel), now = today(), done = items.filter(t => t.done).length;
+  const open = S.cats.filter(c => items.some(t => t.cat === c.id) || (draft && draft.cat === c.id));
   const past = sel === now ? S.todos.filter(t => !t.done && t.date < now) : [];
   $('list').replaceChildren(
-    h('div', { class: 'dayhead' }, h('h2', {}, `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`),
-      items.length > 0 && h('small', {}, `${items.filter(t => t.done).length}/${items.length} 완료`),
+    h('div', { class: 'dayhead' }, photo() && h('button', { class: 'photo', 'data-k': 'photo', title: '이미지 바꾸기', 'aria-label': '이미지 바꾸기', onclick: pickPhoto }, h('img', { src: photo(), alt: '' })),
+      h('div', { class: 'what' }, h('h2', {}, `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`),
+        h('small', {}, !items.length ? '아직 할 일이 없어요' : done === items.length ? `${done}개 모두 끝냈어요` : `${items.length}개 중 ${done}개 완료`)),
       past.length > 0 && h('button', { class: 'btn', onclick: () => change(() => past.forEach(t => t.date = now), `${past.length}개를 오늘로 옮겼습니다.`) }, `지난 미완료 ${past.length}개 가져오기`)),
-    ...S.cats.map(c => catView(c, items.filter(t => t.cat === c.id))),
-    h('button', { class: 'addcat', onclick: () => catDialog(null) }, '+ 카테고리 추가'));
+    h('div', { class: 'panel' }, open.map(c => catView(c, items.filter(t => t.cat === c.id))),
+    h('div', { class: 'empties' }, S.cats.filter(c => !open.includes(c)).map(c => catView(c, null)),
+      h('button', { class: 'addcat', onclick: () => catDialog(null) }, '+ 카테고리'))));
 }
 function catView(c, items) {
-  const color = safeColor(c.color);
-  const box = h('section', { class: 'cat',
+  // items가 null이면 빈 카테고리: 작은 칩으로 표시
+  const name = h('button', { class: 'name', 'data-k': 'c' + c.id, title: '카테고리 수정', onclick: () => catDialog(c) }, c.name);
+  const plus = h('button', { class: 'plus', 'data-k': 'p' + c.id, 'aria-label': `${c.name}에 할 일 추가`, html: ico(PLUS, 14), onclick: () => openDraft(c.id) });
+  const box = h(items ? 'section' : 'div', { class: items ? 'cat' : 'chip', style: `--c:${safeColor(c.color)}`,
     ondragover: e => { if (dragId) { e.preventDefault(); box.classList.add('over'); } },
     ondragleave: () => box.classList.remove('over'),
     ondrop: e => { e.preventDefault(); drop(c.id, null); } },
-    h('div', { class: 'cathead' },
-      h('button', { class: 'name', 'data-k': 'c' + c.id, title: '카테고리 수정', onclick: () => catDialog(c) }, h('span', { class: 'dot', style: `background:${color}` }), c.name),
-      h('button', { class: 'plus', 'data-k': 'p' + c.id, 'aria-label': `${c.name}에 할 일 추가`, html: ico(PLUS, 14), onclick: () => openDraft(c.id) })),
-    h('ul', {}, items.map(t => todoView(t, color))),
-    draft && draft.cat === c.id && draftView());
+    items ? [h('div', { class: 'cathead' }, name, plus),
+      h('ul', {}, items.map(todoView)), draft && draft.cat === c.id && draftView()] : [name, plus]);
   return box;
 }
-function todoView(t, color) {
-  const li = h('li', { class: 'todo', draggable: 'true',
+function todoView(t) {
+  const li = h('li', { class: t.done ? 'todo done' : 'todo', draggable: 'true',
     ondragstart: e => { dragId = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title); },
     ondragend: () => { dragId = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); },
     ondragover: e => { if (dragId && dragId !== t.id) { e.preventDefault(); li.classList.add('over'); } },
     ondragleave: () => li.classList.remove('over'),
     ondrop: e => { e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id); } },
-    h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': t.title, style: t.done ? `background:${color}` : null, html: ico(CHECK), onclick: () => change(() => t.done = !t.done) }),
+    h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': t.title, html: ico(CHECK, 14), onclick: () => change(() => t.done = !t.done) }),
     h('button', { class: 'text', 'data-k': 't' + t.id, title: '수정', onclick: () => todoDialog(t) }, h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)));
   return li;
 }
@@ -365,8 +472,12 @@ function catDialog(c) {
 }
 function settingsDialog() {
   dialog('백업 및 설정', h('div', { class: 'stack' },
+    canFile && h('button', { class: 'btn', onclick: connectFile }, fh ? '자동 저장 파일 새로 만들기' : '파일에 자동 저장하기'),
+    fh && h('button', { class: 'btn', onclick: async () => { close(); await saving; await setHandle(null); renderSide(); toast('파일 연결을 해제했습니다. 파일은 그대로 남아 있습니다.'); } }, `${fh.name} 연결 해제`),
     h('button', { class: 'btn', onclick: backup }, '백업 파일 내려받기'),
     h('button', { class: 'btn', onclick: pickBackup }, '백업 파일로 복원'),
+    h('button', { class: 'btn', onclick: pickPhoto }, photo() ? '이미지 바꾸기' : '이미지 넣기'),
+    photo() && h('button', { class: 'btn', onclick: () => { close(); change(() => delete S.photo, '이미지를 뺐습니다.'); } }, '이미지 빼기'),
     h('button', { class: 'btn', onclick: passwordDialog }, '비밀번호 변경'),
     h('p', {}, '백업 파일은 암호화되어 있어, 백업할 때의 비밀번호로만 열립니다.'),
     h('div', { class: 'acts' }, h('span', { class: 'gap' }), h('button', { class: 'btn main', onclick: close }, '닫기'))));
@@ -380,17 +491,39 @@ async function backup() {
 function pickBackup() {
   const f = h('input', { type: 'file', accept: '.json,application/json' });
   f.addEventListener('change', async () => {
-    let v; try { v = JSON.parse(await f.files[0].text()); if (!v.data || !v.salt || !v.iv || !v.iter) throw 0; } catch { return toast('이 앱의 백업 파일이 아닙니다.'); }
-    const pw = h('input', { type: 'password', autocomplete: 'off' }), err = h('p', { class: 'err', role: 'alert' }), go = h('button', { class: 'btn main' }, '복원');
-    dialog('백업 복원', h('form', { onsubmit: async e => {
+    let v; try { v = JSON.parse(await f.files[0].text()); if (!isVault(v)) throw 0; } catch { return toast('이 앱의 백업 파일이 아닙니다.'); }
+    restoreDialog(v);
+  });
+  f.click();
+}
+// x가 있으면 그 파일을 열어 자동 저장 파일로 계속 사용
+function restoreDialog(v, x) {
+    const pw = h('input', { type: 'password', autocomplete: 'off' }), err = h('p', { class: 'err', role: 'alert' }), go = h('button', { class: 'btn main' }, x ? '열기' : '복원');
+    dialog(x ? '저장 파일 열기' : '백업 복원', h('form', { onsubmit: async e => {
       e.preventDefault(); go.disabled = true; err.textContent = '';
       try {
         const r = await openVault(v, pw.value);
-        await saving; S = r.data; await useKey(r.k, r.s, r.it); await save(); close(); showApp(); toast('백업을 복원했습니다.');
+        if (x) await x.requestPermission({ mode: 'readwrite' }).catch(() => {});
+        await saving; if (x) await setHandle(x);
+        lastT = Math.max(lastT, v.t || 0);
+        S = r.data; await useKey(r.k, r.s, r.it); await save(); close(); showApp(); toast(x ? '저장 파일을 열었습니다.' : '백업을 복원했습니다.');
       } catch { err.textContent = '비밀번호가 맞지 않거나 파일이 손상되었습니다.'; go.disabled = false; }
-    } }, localStorage.getItem(STORE) && h('p', {}, '지금 이 브라우저에 있는 할 일은 백업 내용으로 모두 바뀝니다.'), field('백업할 때의 비밀번호', pw), err,
+    } }, localStorage.getItem(STORE) && h('p', {}, '지금 이 브라우저에 있는 할 일은 백업 내용으로 모두 바뀝니다.'), field(x ? '비밀번호' : '백업할 때의 비밀번호', pw), err,
       h('div', { class: 'acts' }, h('span', { class: 'gap' }), cancelBtn(), go)));
     pw.focus();
+}
+// 고른 이미지는 줄여서 할 일과 함께 암호화해 저장 (외부로 전송하지 않음)
+function pickPhoto() {
+  const f = h('input', { type: 'file', accept: 'image/*' });
+  f.addEventListener('change', async () => {
+    try {
+      const b = await createImageBitmap(f.files[0]), k = Math.min(1, 256 / Math.max(b.width, b.height)), c = h('canvas');
+      c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, c.width, c.height);
+      if (!S) return;
+      if ($('dlg').open) close();
+      change(() => S.photo = c.toDataURL('image/webp', .9));
+    } catch { toast('이 이미지는 열 수 없습니다. PNG나 JPG로 시도해 주세요.'); }
   });
   f.click();
 }
@@ -408,8 +541,8 @@ function passwordDialog() {
     h('div', { class: 'acts' }, h('span', { class: 'gap' }), cancelBtn(), go)));
 }
 function resetDialog() {
-  dialog('처음부터 다시 시작', h('p', {}, '비밀번호 없이는 저장된 할 일을 열 수 없습니다. 초기화하면 이 브라우저의 할 일이 모두 삭제되고 되돌릴 수 없습니다.'),
-    h('div', { class: 'acts', style: 'margin-top:18px' }, h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn danger', onclick: () => { localStorage.removeItem(STORE); showLock(); } }, '모두 삭제하고 초기화')));
+  dialog('처음부터 다시 시작', h('p', {}, '비밀번호 없이는 저장된 할 일을 열 수 없습니다. 초기화하면 이 브라우저의 할 일이 모두 삭제되고 되돌릴 수 없습니다. 따로 저장한 파일은 지워지지 않습니다.'),
+    h('div', { class: 'acts', style: 'margin-top:18px' }, h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn danger', onclick: async () => { await setHandle(null); localStorage.removeItem(STORE); localStorage.removeItem(SYNCED); showLock(); } }, '모두 삭제하고 초기화')));
 }
 let toastTimer;
 function toast(msg, undo) {
@@ -421,15 +554,16 @@ function toast(msg, undo) {
 /* ---------- 시작 ---------- */
 addEventListener('storage', async e => { // 다른 탭에서 바뀐 내용 반영
   if (e.key !== STORE || !S) return;
-  try { S = await decrypt(readVault(), key); if (draft && !S.cats.some(c => c.id === draft.cat)) draft = null; render(); } catch { showLock(); }
+  try { const v = readVault(); S = await decrypt(v, key); lastT = v.t || 0; if (!fh) { await loadHandle(); if (fh) queueSync(); } if (draft && !S.cats.some(c => c.id === draft.cat)) draft = null; render(); } catch { showLock(); }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !dragId) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !dragId) { render(); if (fh && S && !$('dlg').open) queueSync(); } });
 (async () => {
   if (!crypto.subtle) { $('lock').hidden = false; $('lock').textContent = 'https 주소로 접속해야 사용할 수 있습니다.'; return; }
+  await loadHandle();
   const raw = sessionStorage.getItem(SESSION);
   if (raw && localStorage.getItem(STORE)) try {
     const v = readVault(), k = await crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', true, ['encrypt', 'decrypt']);
-    S = await decrypt(v, k); key = k; salt = unb64(v.salt); iter = v.iter; return showApp();
+    S = await decrypt(v, k); key = k; salt = unb64(v.salt); iter = v.iter; lastT = v.t || 0; showApp(); return queueSync();
   } catch {}
   showLock();
 })();
