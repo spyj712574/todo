@@ -136,7 +136,7 @@ button.file{font-weight:600;color:var(--acc)}button.file:hover{text-decoration:u
 .plus{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}
 .plus:hover{background:color-mix(in srgb,var(--c) 15%,#fff);color:var(--ink)}
 ul{list-style:none;margin:6px 0 0;padding:0}
-.todo{display:flex;gap:12px;padding:8px;margin:0 -4px;border-radius:13px;align-items:flex-start}
+.todo{position:relative;display:flex;gap:12px;padding:8px;margin:0 -4px;border-radius:13px;align-items:flex-start}
 .todo:hover{background:#f8f7fd}
 .todo.urgent{background:#fff0f1;box-shadow:inset 0 0 0 1.5px #f0808c;margin-top:4px;margin-bottom:4px}
 .todo.urgent:hover{background:#ffe7e9}
@@ -152,8 +152,17 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .edit{flex:1;min-width:0;outline:0}
 .edit input,.edit textarea{border:0;border-radius:0;padding:0;background:none;box-shadow:none}
 .edit .ttl{border-bottom:2px solid var(--c);padding-bottom:1px}
+.edit .url{display:block;font-size:13px;color:var(--acc);margin-top:7px}
+.edit .url:focus,.edit textarea:focus{box-shadow:0 1px 0 var(--line)}
 .edit textarea{display:block;font-size:13px;color:var(--sub);resize:none;overflow:hidden;margin-top:6px}
 .at{flex:none;font-size:11.5px;line-height:24px;color:#777485;font-variant-numeric:tabular-nums;white-space:nowrap}
+.haslink{display:inline-block;margin-left:6px;color:#777485;vertical-align:-1px}
+.go{position:absolute;top:7px;right:38px;display:flex;align-items:center;gap:3px;height:26px;padding:0 9px 0 11px;border-radius:9px;background:#fff;box-shadow:0 0 0 1px #d9d5f3,0 2px 8px #1c1a2e1a;color:var(--acc);font-size:12.5px;font-weight:650;text-decoration:none;white-space:nowrap;opacity:0;pointer-events:none}
+.go i{display:grid}
+.todo:hover .go,.go:focus-visible{opacity:1;pointer-events:auto}
+.go:hover{background:var(--acc);color:#fff}
+.dragging .go{opacity:0!important}
+@media(hover:none){.go{position:static;opacity:1;pointer-events:auto}}
 .del{flex:none;margin-left:-6px;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;color:var(--sub);opacity:0}
 .todo:hover .del,.del:focus-visible{opacity:1}
 .del:hover{background:#fde3e6;color:var(--red)}
@@ -182,6 +191,15 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .chip.before{box-shadow:-2px 0 0 var(--acc);border-radius:0}
 .chip.after{box-shadow:2px 0 0 var(--acc);border-radius:0}
 .panel.over{box-shadow:0 0 0 2px var(--acc)}
+.help{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #cfcfd8;color:var(--sub);font-size:14px;font-weight:700;flex:none}
+.help:hover{box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc)}
+.guide{max-height:calc(100vh - 210px);overflow:auto;margin:0 -8px 12px;padding:0 8px}
+.guide section+section{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.guide h4{margin:0 0 6px;font-size:14px}
+.guide dl{margin:0;display:grid;gap:5px}
+.guide dl div{display:grid;grid-template-columns:132px 1fr;gap:12px;font-size:13.5px;line-height:1.5;word-break:keep-all}
+.guide dt{font-weight:600;color:var(--acc)}
+.guide dd{margin:0;color:var(--sub)}
 .fixedhead{font-size:16px;letter-spacing:-.02em;margin:28px 6px 12px}
 .empties{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0 8px}
 .empties:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
@@ -552,7 +570,8 @@ function renderList() {
     h('div', { class: 'dayhead' }, photo() && h('button', { class: 'photo', 'data-k': 'photo', title: '이미지 바꾸기', 'aria-label': '이미지 바꾸기', onclick: pickPhoto }, h('img', { src: photo(), alt: '' })),
       h('div', { class: 'what' }, h('h2', {}, `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`),
         h('small', {}, !items.length ? '아직 할 일이 없어요' : done === items.length ? `${done}개 모두 끝냈어요` : `${items.length}개 중 ${done}개 완료`)),
-      past.length > 0 && h('button', { class: 'btn', onclick: () => change(() => past.forEach(t => t.date = now), `${past.length}개를 오늘로 옮겼습니다.`) }, `지난 미완료 ${past.length}개 가져오기`)),
+      past.length > 0 && h('button', { class: 'btn', onclick: () => change(() => past.forEach(t => t.date = now), `${past.length}개를 오늘로 옮겼습니다.`) }, `지난 미완료 ${past.length}개 가져오기`),
+      h('button', { class: 'help', 'data-k': 'help', 'aria-label': '사용법 보기', onclick: helpDialog }, '?')),
     panelView(sel, items),
     h('h2', { class: 'fixedhead' }, '고정 할 일'),
     panelView(FIXED, S.todos.filter(t => t.date === FIXED)));
@@ -574,7 +593,7 @@ function panelView(date, items) {
 function catView(c, items, date) {
   const k = date === FIXED ? 'f' : '';
   // items가 null이면 빈 카테고리: 작은 칩으로 표시
-  const name = h('div', { class: 'name', role: 'button', tabindex: '0', 'data-k': k + 'c' + c.id, title: items && items.length ? '누르면 카테고리 수정, 끌면 순서 변경, 달력으로 끌면 여기 있는 할 일 모두 복사' : '누르면 카테고리 수정, 끌면 순서 변경', onclick: () => catDialog(c),
+  const name = h('div', { class: 'name', role: 'button', tabindex: '0', 'data-k': k + 'c' + c.id,  onclick: () => catDialog(c),
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); catDialog(c); } },
     draggable: 'true',
     ondragstart: e => { dragCat = c.id; dragFrom = date; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', c.name); setTimeout(() => box.classList.add('drag')); },
@@ -600,10 +619,10 @@ function madeAt(t) {
   return h('time', { class: 'at', datetime: d.toISOString(), title: `${y}.${md} ${hm} 생성` }, `${y === new Date().getFullYear() ? '' : `${y}.`}${md} ${hm}`);
 }
 function todoView(t) {
-  const editing = edit && edit.id === t.id;
+  const editing = edit && edit.id === t.id, url = !editing && t.link ? cleanUrl(t.link) : null;
   const li = h('li', { class: `todo${t.done ? ' done' : ''}${t.urgent ? ' urgent' : ''}`,
     // 우클릭: 긴급 표시/해제
-    oncontextmenu: e => { if (editing) return; e.preventDefault(); change(() => t.urgent = !t.urgent); },
+    oncontextmenu: e => { if (editing || e.target.closest('a')) return; e.preventDefault(); change(() => t.urgent = !t.urgent); },
     draggable: editing ? null : 'true',
     ondragstart: e => { dragId = t.id; dragFrom = t.date; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', `${t.ticket} ${t.title}`.trim()); setTimeout(() => { li.classList.add('drag'); $('list').classList.add('dragging'); }); },
     ondragend: () => { dragId = null; $('list').classList.remove('dragging'); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); },
@@ -612,8 +631,9 @@ function todoView(t) {
     ondrop: e => { if (!dragId) return; e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id, t.date); } },
     h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': `${t.urgent ? '긴급 ' : ''}${t.ticket} ${t.title}`.trim(), html: ico(CHECK, 14), onclick: () => change(() => t.done = !t.done) }),
     // Firefox는 <button> 안에서 드래그가 시작되지 않아 div 사용
-    editing ? editView(t) : h('div', { class: 'text', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(t); } }, 'data-k': 't' + t.id, title: `누르면 수정, 끌면 이동(달력에 놓으면 복사), 우클릭하면 긴급 ${t.urgent ? '해제' : '표시'}`, onclick: e => openEdit(t, !!e.target.closest('.m')) }, t.ticket && h('span', { class: 'tag' }, h('small', {}, t.ticket.slice(0, 2)), t.ticket.slice(3)), h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)),
+    editing ? editView(t) : h('div', { class: 'text', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(t); } }, 'data-k': 't' + t.id, onclick: e => openEdit(t, !!e.target.closest('.m')) }, t.ticket && h('span', { class: 'tag' }, h('small', {}, t.ticket.slice(0, 2)), t.ticket.slice(3)), h('span', { class: 't' }, t.title), url && h('span', { class: 'haslink', role: 'img', 'aria-label': '링크 있음', html: ico('M6.500 9.500l3-3M7.500 4.500l1.200-1.200a2.830 2.830 0 0 1 4 4L11.500 8.500M8.500 11.500l-1.200 1.200a2.830 2.830 0 0 1-4-4L4.500 7.500', 12) }), t.memo && h('span', { class: 'm' }, t.memo)),
     !editing && madeAt(t),
+    url && h('a', { class: 'go', href: url, target: '_blank', rel: 'noopener noreferrer', draggable: 'false', 'aria-label': `${t.ticket} ${t.title} 링크로 이동`.trim() }, '링크로 이동', h('i', { html: ico('M5 11l6-6M6 5h5v5', 13) })),
     h('button', { class: 'del', title: '삭제', 'aria-label': `${t.ticket} ${t.title} 삭제`.trim(), html: ico('M4 4l8 8M12 4l-8 8', 14), onclick: () => { if (editing) edit = null; change(() => S.todos = S.todos.filter(x => x.id !== t.id), '할 일을 삭제했습니다.'); } }));
   return li;
 }
@@ -662,7 +682,7 @@ const leaving = e => !rendering && !e.currentTarget.contains(e.relatedTarget) &&
 
 /* 목록에서 바로 수정 */
 function openEdit(t, memo) {
-  edit = { id: t.id, title: t.title, memo: t.memo, ...ticketParts(t) }; draft = null; render();
+  edit = { id: t.id, title: t.title, memo: t.memo, link: t.link || '', ...ticketParts(t) }; draft = null; render();
   const el = document.querySelector(memo ? '.edit textarea' : '.edit .ttl'); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
 }
 function commitEdit() {
@@ -670,22 +690,28 @@ function commitEdit() {
   const e = edit, t = S.todos.find(x => x.id === e.id), title = e.title.trim(), memo = e.memo.trim(); edit = null;
   if (t && (title || e.num)) { // 제목과 번호가 모두 비면 취소
     let ticket = ticketOf(e); if (ticket === null) { ticket = t.ticket; badTicket(' 번호는 바꾸지 않았습니다.'); }
+    let link = e.link.trim() && cleanUrl(e.link); if (link === null) { link = t.link || ''; toast('링크 주소가 올바르지 않아 링크는 바꾸지 않았습니다.'); }
     const n = splitTicket({ title, ticket });
-    if ((n.title || n.ticket) && (n.title !== t.title || n.ticket !== t.ticket || memo !== t.memo)) { Object.assign(t, n, { memo }); save(); }
+    if ((n.title || n.ticket) && (n.title !== t.title || n.ticket !== t.ticket || memo !== t.memo || link !== (t.link || ''))) { Object.assign(t, n, { memo, link }); save(); }
   }
   renderAfterClick();
 }
 function editView(t) {
   const grow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
   const memo = h('textarea', { rows: 1, 'data-k': 'ememo', 'aria-label': '메모', placeholder: '메모', value: edit.memo, oninput: e => { edit.memo = e.target.value; grow(e.target); } });
+  const link = h('input', { class: 'url', 'data-k': 'elink', 'aria-label': '링크', placeholder: '링크 https://', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', value: edit.link, oninput: e => edit.link = e.target.value });
   setTimeout(() => grow(memo));
   return h('div', { class: 'edit', tabindex: '-1', onfocusout: e => { if (leaving(e)) commitEdit(); },
     onkeydown: e => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') { edit = null; render(); }
-      if (e.key === 'Enter' && (e.target.matches('input') || (e.target === memo && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); commitEdit(); }
+      if (e.key === 'Enter' && (e.target.matches('input') || (e.target === memo && (e.ctrlKey || e.metaKey)))) {
+        e.preventDefault();
+        if (edit.link.trim() && !cleanUrl(edit.link)) { toast('링크 주소를 확인해 주세요. 예: https://example.com'); return link.focus(); }
+        commitEdit();
+      }
     } },
-    h('div', { class: 'line' }, ticketField(edit, 'e'), h('input', { class: 'ttl', 'data-k': 'etitle', 'aria-label': '제목', value: edit.title, oninput: e => edit.title = e.target.value })), memo);
+    h('div', { class: 'line' }, ticketField(edit, 'e'), h('input', { class: 'ttl', 'data-k': 'etitle', 'aria-label': '제목', value: edit.title, oninput: e => edit.title = e.target.value })), link, memo);
 }
 function draftView() {
   const add = () => {
@@ -794,7 +820,7 @@ function newPin(link) { // 겹치지 않는 첫 빈자리. 꽉 찼으면 아래�
 }
 function toFront(id) { const i = pins().findIndex(p => p.id === id); if (i >= 0) pins().push(pins().splice(i, 1)[0]); }
 function pinView(p) {
-  const el = h('div', { class: p.url ? 'pin link' : 'pin', role: p.url ? 'link' : 'button', tabindex: '0', 'data-k': 'n' + p.id, 'aria-label': (p.url ? '링크: ' : '메모: ') + p.text.slice(0, 40), title: p.url ? `${p.text}\n${linksOf(p) ? linksOf(p).map(l => '· ' + l.text).join('\n') : p.url}\n우클릭하면 수정` : null, style: `${paperStyle(p)}--x:${unit(p.x)};--y:${row(p.y)}`,
+  const el = h('div', { class: p.url ? 'pin link' : 'pin', role: p.url ? 'link' : 'button', tabindex: '0', 'data-k': 'n' + p.id, 'aria-label': (p.url ? '링크: ' : '메모: ') + p.text.slice(0, 40), title: p.url ? `${p.text}\n${linksOf(p) ? linksOf(p).map(l => '· ' + l.text).join('\n') : p.url}` : null, style: `${paperStyle(p)}--x:${unit(p.x)};--y:${row(p.y)}`,
     oncontextmenu: e => { if (p.url) { e.preventDefault(); linkDialog(p); } },
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(p); } } }, p.url && h('i', { html: linksOf(p) ? STACK_ICON : LINK_ICON, style: 'flex:none' }), h('span', {}, p.text));
   el.addEventListener('pointerdown', e => {
@@ -881,6 +907,17 @@ function catDialog(c) {
       change(() => { S.cats.splice(i, 1); S.todos = S.todos.filter(t => t.cat !== c.id); }, '카테고리를 삭제했습니다.');
     } }, '삭제'), h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn main' }, '저장'))));
 }
+const HELP = [
+  ['할 일', [['누르기', '제목, 티켓번호, 링크, 메모 수정'], ['우클릭', '긴급 표시, 다시 하면 해제'], ['끌기', '순서나 카테고리 변경, 고정 할 일로 이동'], ['달력 날짜로 끌기', '그 날짜로 복사'], ['마우스 올리기', 'x로 삭제, 링크가 있으면 링크로 이동']]],
+  ['입력할 때', [['Enter', '저장'], ['다른 곳 누르기', '저장하고 닫기'], ['Esc', '저장하지 않고 닫기']]],
+  ['카테고리 이름', [['누르기', '이름, 색상 수정과 삭제'], ['끌기', '카테고리 순서 변경'], ['달력 날짜로 끌기', '그 카테고리의 할 일을 한꺼번에 복사']]],
+  ['달력', [['숫자 / 체크', '남은 할 일 개수 / 모두 완료'], ['끄는 중 화살표에 머물기', '다른 달로 넘기기']]],
+  ['핀보드', [['메모 누르기', '크게 보고 수정'], ['링크 누르기', '새 탭으로 열기, 여러 개면 골라서 열기'], ['링크 우클릭', '수정, 삭제'], ['끌기', '원하는 위치로 이동']]]
+];
+function helpDialog() {
+  dialog('사용법', h('div', { class: 'guide' }, HELP.map(([name, rows]) => h('section', {}, h('h4', {}, name), h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))))),
+    h('div', { class: 'acts' }, h('span', { class: 'gap' }), h('button', { class: 'btn main', onclick: close }, '닫기')));
+}
 function settingsDialog() {
   dialog('백업 및 설정', h('div', { class: 'stack' },
     canFile && h('button', { class: 'btn', onclick: connectFile }, fh ? '자동 저장 파일 새로 만들기' : '파일에 자동 저장하기'),
@@ -901,7 +938,7 @@ async function backup() {
   setTimeout(() => URL.revokeObjectURL(url), 5000); close();
 }
 // 암호화되지 않은 할 일 목록을 기존 내용에 추가. 같은 날짜·카테고리·제목은 건너뜀
-// 형식: { "type": "todo-import", "items": [{ "date": "2026-01-31", "category": "CS", "ticket": "TA-1234", "title": "...", "memo": "", "done": false }] }
+// 형식: { "type": "todo-import", "items": [{ "date": "2026-01-31", "category": "CS", "ticket": "TA-1234", "title": "...", "link": "", "memo": "", "done": false }] }
 function pickImport() {
   const f = h('input', { type: 'file', accept: '.json,application/json' });
   f.addEventListener('change', async () => {
@@ -914,7 +951,7 @@ function importItems(v) {
   let items;
   try {
     if (v.type !== 'todo-import' || !Array.isArray(v.items)) throw 0;
-    items = v.items.map(x => splitTicket({ ticket: /^T[AX]-\d{4}$/.test(x.ticket) ? x.ticket : '', date: String(x.date), category: String(x.category || '').trim() || '기타', title: String(x.title || '').trim(), memo: String(x.memo || '').trim(), done: x.done === true }));
+    items = v.items.map(x => splitTicket({ ticket: /^T[AX]-\d{4}$/.test(x.ticket) ? x.ticket : '', date: String(x.date), category: String(x.category || '').trim() || '기타', title: String(x.title || '').trim(), memo: String(x.memo || '').trim(), link: cleanUrl(x.link) || '', done: x.done === true }));
     if (!items.length || items.some(x => !(x.title || x.ticket) || !/^\d{4}-\d\d-\d\d$/.test(x.date) || ymd(parseDay(x.date)) !== x.date)) throw 0;
   } catch { return toast('할 일 가져오기 파일이 아니거나 형식이 잘못되었습니다.'); }
   if (!S) return;
@@ -927,7 +964,7 @@ function importItems(v) {
     for (const x of fresh) {
       let c = S.cats.find(c => c.name === x.category);
       if (!c) S.cats.push(c = { id: uid(), name: x.category, color: '#8a86a3' });
-      S.todos.push({ id: uid(), at: Date.now(), date: x.date, cat: c.id, ticket: x.ticket, title: x.title, memo: x.memo, done: x.done });
+      S.todos.push({ id: uid(), at: Date.now(), date: x.date, cat: c.id, ticket: x.ticket, title: x.title, memo: x.memo, link: x.link, done: x.done });
     }
     sel = fresh[0].date; view = sel.slice(0, 7);
   }, `${fresh.length}개를 가져왔습니다.${skip ? ` 중복 ${skip}개는 건너뛰었습니다.` : ''}`);
