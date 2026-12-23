@@ -35,7 +35,10 @@ input:focus,textarea:focus,select:focus{outline:0;border-color:var(--acc);box-sh
 .err{color:var(--red)!important;font-size:14px;min-height:21px}
 
 #app{max-width:1120px;margin:0 auto;padding:36px 24px 80px;display:grid;grid-template-columns:372px minmax(0,1fr);gap:28px;align-items:start}
-aside{display:grid;gap:18px;min-width:0}
+aside,#side{display:grid;gap:18px;min-width:0}
+#note{display:block;min-height:170px;max-height:460px;field-sizing:content;resize:vertical;padding:14px 16px;border:0;border-radius:18px;background:#fff;box-shadow:var(--shadow);font-size:14px;line-height:1.7}
+#note:focus{box-shadow:0 0 0 1.5px var(--acc)}
+#note::placeholder{color:#7b788f}
 aside.stick{position:sticky;top:36px}
 .card{background:#fff;border-radius:18px;padding:24px 22px 20px;box-shadow:var(--shadow)}
 .boardhead{display:flex;align-items:center;justify-content:space-between;padding:0 8px 6px}
@@ -150,7 +153,12 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .edit input,.edit textarea{border:0;border-radius:0;padding:0;background:none;box-shadow:none}
 .edit .ttl{border-bottom:2px solid var(--c);padding-bottom:1px}
 .edit textarea{display:block;font-size:13px;color:var(--sub);resize:none;overflow:hidden;margin-top:6px}
-.del{display:block;margin:6px 0 0 auto;font-size:13px;color:var(--red);font-weight:600}
+.at{flex:none;font-size:11.5px;line-height:24px;color:#777485;font-variant-numeric:tabular-nums;white-space:nowrap}
+.del{flex:none;margin-left:-6px;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;color:var(--sub);opacity:0}
+.todo:hover .del,.del:focus-visible{opacity:1}
+.del:hover{background:#fde3e6;color:var(--red)}
+.dragging .del{opacity:0!important}
+@media(hover:none){.del{opacity:.6}}
 .todo.drag{opacity:.4}
 .dragging .chip:not(.over){box-shadow:0 0 0 1.5px color-mix(in srgb,var(--c) 45%,#fff)}
 .tag{display:inline-block;min-width:62px;margin-right:9px;padding:0 7px;border-radius:6px;background:color-mix(in srgb,var(--c) 24%,#fff);color:color-mix(in srgb,var(--c) 50%,var(--ink));font-size:11.5px;font-weight:700;line-height:20px;text-align:center;letter-spacing:.02em;vertical-align:1.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -203,7 +211,7 @@ input[type=color]{height:48px;padding:6px}
 </head>
 <body>
 <section id="lock" hidden></section>
-<main id="app" hidden><aside id="side"></aside><section id="list"></section></main>
+<main id="app" hidden><aside id="left"><div id="side"></div><section><div class="boardhead"><h2 id="notehead">메모보드</h2></div><textarea id="note" aria-labelledby="notehead" placeholder="자유롭게 적어두세요. 자동으로 저장됩니다." spellcheck="false"></textarea></section></aside><section id="list"></section></main>
 <dialog id="dlg"></dialog>
 <dialog id="memo" aria-label="메모"></dialog>
 <div id="fan" popover role="group"></div>
@@ -282,6 +290,7 @@ async function decrypt(vault, k) {
   if (!Array.isArray(d.cats) || !Array.isArray(d.todos)) throw new Error('format');
   d.todos.forEach(splitTicket);
   if (!Array.isArray(d.pins)) d.pins = [];
+  if (typeof d.note !== 'string') d.note = '';
   return d;
 }
 async function openVault(vault, pw) {
@@ -398,7 +407,7 @@ function showLock() {
   if ($('dlg').open) $('dlg').close();
   if (fanFor) $('fan').hidePopover();
   $('toast').hidden = true;
-  $('app').hidden = true; $('side').replaceChildren(); $('list').replaceChildren();
+  $('app').hidden = true; $('side').replaceChildren(); clearTimeout(noteTimer); noteTimer = null; $('note').value = ''; $('list').replaceChildren();
   const first = !localStorage.getItem(STORE);
   const pw = h('input', { type: 'password', 'aria-label': '비밀번호', placeholder: '비밀번호', autocomplete: first ? 'new-password' : 'current-password' });
   const pw2 = first && h('input', { type: 'password', 'aria-label': '비밀번호 확인', placeholder: '비밀번호 확인', autocomplete: 'new-password' });
@@ -438,7 +447,7 @@ function showApp() {
   $('lock').hidden = true; $('lock').replaceChildren(); $('app').hidden = false;
   sel = today(); view = sel.slice(0, 7); render();
 }
-async function lock() { await saving; showLock(); }
+async function lock() { flushNote(); await saving; showLock(); }
 
 /* ---------- 화면 ---------- */
 const safeColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#888888';
@@ -454,7 +463,7 @@ const photo = () => typeof S.photo === 'string' && S.photo.startsWith('data:imag
 function change(fn, undoText) {
   const before = undoText && JSON.stringify(S);
   fn(); save(); render();
-  if (undoText) toast(undoText, () => { S = JSON.parse(before); save(); render(); });
+  if (undoText) toast(undoText, () => { const note = S.note; S = JSON.parse(before); S.note = note; save(); render(); }); // 메모보드에 쓴 내용은 되돌리지 않음
 }
 // 할 일이나 카테고리 이름을 달력 날짜에 놓으면 그 날짜로 복사 (원본은 그대로, 복사본은 미완료)
 const dragging = () => dragId || dragCat;
@@ -479,7 +488,7 @@ function copyItems(items, date, one) {
   const day = dayName(date);
   const fresh = items.filter(t => !S.todos.some(x => x.date === date && x.cat === t.cat && x.ticket === t.ticket && x.title === t.title)), skip = items.length - fresh.length;
   if (!fresh.length) { render(); return toast(`${day}에 이미 같은 할 일이 있습니다.`); }
-  change(() => fresh.forEach(t => S.todos.push({ ...t, id: uid(), date, done: false })),
+  change(() => fresh.forEach(t => S.todos.push({ ...t, id: uid(), at: Date.now(), date, done: false })),
     one ? `${day}로 복사했습니다.` : `${day}로 ${fresh.length}개를 복사했습니다.${skip ? ` 이미 있는 ${skip}개는 건너뛰었습니다.` : ''}`);
 }
 const canCopyTo = id => dragging() && id !== dragFrom && (dragId || S.todos.some(t => t.cat === dragCat && t.date === dragFrom));
@@ -504,7 +513,7 @@ function render() {
   if (!S) return;
   const act = document.activeElement, k = act && act.dataset ? act.dataset.k : null;
   rendering = true;
-  try { renderSide(); renderList(); } finally { rendering = false; }
+  try { syncNote(); renderSide(); renderList(); } finally { rendering = false; }
   if (k) { const e = document.querySelector(`[data-k="${CSS.escape(k)}"]`); if (e) e.focus({ preventScroll: true }); }
 }
 function renderSide() {
@@ -534,7 +543,7 @@ function renderSide() {
   stickSide();
 }
 // 왼쪽이 화면보다 길면 고정하지 않고 함께 스크롤
-function stickSide() { $('side').classList.toggle('stick', $('side').offsetHeight + 72 <= innerHeight); }
+function stickSide() { $('left').classList.toggle('stick', $('left').offsetHeight + 72 <= innerHeight); }
 addEventListener('resize', stickSide);
 function renderList() {
   const items = S.todos.filter(t => t.date === sel), d = parseDay(sel), now = today(), done = items.filter(t => t.done).length;
@@ -584,6 +593,12 @@ function catView(c, items, date) {
       h('ul', {}, items.map(todoView)), draft && draft.cat === c.id && draft.date === date && draftView()] : [name, plus]);
   return box;
 }
+// 생성일시. 이 기능이 생기기 전에 만든 할 일은 기록이 없어 표시하지 않음
+function madeAt(t) {
+  const d = new Date(t.at); if (!t.at || isNaN(d)) return null;
+  const y = d.getFullYear(), md = `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`, hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return h('time', { class: 'at', datetime: d.toISOString(), title: `${y}.${md} ${hm} 생성` }, `${y === new Date().getFullYear() ? '' : `${y}.`}${md} ${hm}`);
+}
 function todoView(t) {
   const editing = edit && edit.id === t.id;
   const li = h('li', { class: `todo${t.done ? ' done' : ''}${t.urgent ? ' urgent' : ''}`,
@@ -597,7 +612,9 @@ function todoView(t) {
     ondrop: e => { if (!dragId) return; e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id, t.date); } },
     h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': `${t.urgent ? '긴급 ' : ''}${t.ticket} ${t.title}`.trim(), html: ico(CHECK, 14), onclick: () => change(() => t.done = !t.done) }),
     // Firefox는 <button> 안에서 드래그가 시작되지 않아 div 사용
-    editing ? editView(t) : h('div', { class: 'text', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(t); } }, 'data-k': 't' + t.id, title: `누르면 수정, 끌면 이동(달력에 놓으면 복사), 우클릭하면 긴급 ${t.urgent ? '해제' : '표시'}`, onclick: e => openEdit(t, !!e.target.closest('.m')) }, t.ticket && h('span', { class: 'tag' }, h('small', {}, t.ticket.slice(0, 2)), t.ticket.slice(3)), h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)));
+    editing ? editView(t) : h('div', { class: 'text', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(t); } }, 'data-k': 't' + t.id, title: `누르면 수정, 끌면 이동(달력에 놓으면 복사), 우클릭하면 긴급 ${t.urgent ? '해제' : '표시'}`, onclick: e => openEdit(t, !!e.target.closest('.m')) }, t.ticket && h('span', { class: 'tag' }, h('small', {}, t.ticket.slice(0, 2)), t.ticket.slice(3)), h('span', { class: 't' }, t.title), t.memo && h('span', { class: 'm' }, t.memo)),
+    !editing && madeAt(t),
+    h('button', { class: 'del', title: '삭제', 'aria-label': `${t.ticket} ${t.title} 삭제`.trim(), html: ico('M4 4l8 8M12 4l-8 8', 14), onclick: () => { if (editing) edit = null; change(() => S.todos = S.todos.filter(x => x.id !== t.id), '할 일을 삭제했습니다.'); } }));
   return li;
 }
 // 카테고리 순서는 두 박스가 함께 씀
@@ -621,7 +638,7 @@ function drop(cat, beforeId, date) {
 }
 function openDraft(cat, date) { edit = null; draft = { pre: 'TA', num: '', text: '', ...draft, cat, date }; render(); document.querySelector('.draft .num').focus(); }
 function draftTodo() {
-  const t = splitTicket({ id: uid(), date: draft.date, cat: draft.cat, title: draft.text.trim(), ticket: ticketOf(draft) || '', memo: '', done: false });
+  const t = splitTicket({ id: uid(), at: Date.now(), date: draft.date, cat: draft.cat, title: draft.text.trim(), ticket: ticketOf(draft) || '', memo: '', done: false });
   return t.title || t.ticket ? t : null;
 }
 // 입력칸 밖으로 포커스가 나가면 자동 저장. 누르던 버튼이 사라지지 않게 화면은 클릭이 끝난 뒤 갱신
@@ -668,8 +685,7 @@ function editView(t) {
       if (e.key === 'Escape') { edit = null; render(); }
       if (e.key === 'Enter' && (e.target.matches('input') || (e.target === memo && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); commitEdit(); }
     } },
-    h('div', { class: 'line' }, ticketField(edit, 'e'), h('input', { class: 'ttl', 'data-k': 'etitle', 'aria-label': '제목', value: edit.title, oninput: e => edit.title = e.target.value })), memo,
-    h('button', { class: 'del', onclick: () => { edit = null; change(() => S.todos = S.todos.filter(x => x.id !== t.id), '할 일을 삭제했습니다.'); } }, '삭제'));
+    h('div', { class: 'line' }, ticketField(edit, 'e'), h('input', { class: 'ttl', 'data-k': 'etitle', 'aria-label': '제목', value: edit.title, oninput: e => edit.title = e.target.value })), memo);
 }
 function draftView() {
   const add = () => {
@@ -832,6 +848,17 @@ $('memo').addEventListener('close', () => {
 });
 $('memo').addEventListener('mousedown', e => { if (e.target === $('memo')) $('memo').close(); });
 
+/* ---------- 메모보드: 날짜와 상관없는 자유 메모. 입력을 멈추면 저장 ---------- */
+let noteTimer = null;
+function syncNote() { // 저장 전 입력이 있으면 그것을 우선하고, 아니면 저장된 내용을 표시
+  const t = $('note');
+  if (noteTimer) S.note = t.value; else if (t.value !== (S.note || '')) t.value = S.note || '';
+}
+function flushNote() { if (!noteTimer) return; clearTimeout(noteTimer); noteTimer = null; if (S) { S.note = $('note').value; save(); } }
+$('note').addEventListener('input', e => { if (!S) return; S.note = e.target.value; clearTimeout(noteTimer); noteTimer = setTimeout(flushNote, 500); stickSide(); });
+$('note').addEventListener('blur', flushNote);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushNote(); });
+
 /* ---------- 대화상자 ---------- */
 function dialog(title, ...body) { const d = $('dlg'); d.replaceChildren(h('h3', {}, title), ...body); if (!d.open) d.showModal(); }
 const close = () => $('dlg').close();
@@ -900,7 +927,7 @@ function importItems(v) {
     for (const x of fresh) {
       let c = S.cats.find(c => c.name === x.category);
       if (!c) S.cats.push(c = { id: uid(), name: x.category, color: '#8a86a3' });
-      S.todos.push({ id: uid(), date: x.date, cat: c.id, ticket: x.ticket, title: x.title, memo: x.memo, done: x.done });
+      S.todos.push({ id: uid(), at: Date.now(), date: x.date, cat: c.id, ticket: x.ticket, title: x.title, memo: x.memo, done: x.done });
     }
     sel = fresh[0].date; view = sel.slice(0, 7);
   }, `${fresh.length}개를 가져왔습니다.${skip ? ` 중복 ${skip}개는 건너뛰었습니다.` : ''}`);
