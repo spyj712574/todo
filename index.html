@@ -200,6 +200,11 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .guide dl div{display:grid;grid-template-columns:132px 1fr;gap:12px;font-size:13.5px;line-height:1.5;word-break:keep-all}
 .guide dt{font-weight:600;color:var(--acc)}
 .guide dd{margin:0;color:var(--sub)}
+.fold{width:28px;height:28px;margin-left:auto;display:grid;place-items:center;border-radius:9px;color:var(--sub)}
+.fold:hover{background:var(--soft);color:var(--ink)}
+.fold.shut svg{transform:rotate(-90deg)}
+.sum{font-size:13px;color:var(--sub);margin-left:4px}
+.sum b{margin-left:8px;color:var(--red);font-weight:650}
 .fixedhead{font-size:16px;letter-spacing:-.02em;margin:28px 6px 12px}
 .empties{display:flex;flex-wrap:wrap;gap:8px 14px;padding:14px 0 8px}
 .empties:not(:first-child){border-top:1px solid var(--line);margin-top:8px}
@@ -600,6 +605,11 @@ function catView(c, items, date) {
     ondragend: () => { dragCat = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); } }, c.name);
   // 카테고리를 끌어왔을 때 앞에 넣을지 뒤에 넣을지: 큰 칸은 위/아래 절반, 작은 칩은 왼쪽/오른쪽 절반
   const isAfter = e => { const q = box.getBoundingClientRect(); return items ? e.clientY > q.top + q.height / 2 : e.clientX > q.left + q.width / 2; };
+  // 접기 상태는 박스별로 카테고리에 저장. 날짜가 바뀌어도 유지
+  const fk = date === FIXED ? 'foldFixed' : 'fold', folded = !!(items && c[fk]), left = items ? items.filter(t => !t.done) : [];
+  const urgent = folded ? left.filter(t => t.urgent).length : 0;
+  const summary = folded && h('span', { class: 'sum' }, left.length ? `${left.length}개 남음` : `${items.length}개 완료`, urgent > 0 && h('b', {}, `긴급 ${urgent}`));
+  const foldBtn = items && items.length > 0 && h('button', { class: folded ? 'fold shut' : 'fold', 'data-k': k + 'v' + c.id, 'aria-expanded': String(!folded), 'aria-label': `${c.name} ${folded ? '펼치기' : '접기'}`, html: ico('M4 6l4 4 4-4', 15), onclick: () => change(() => { S.cats.find(x => x.id === c.id)[fk] = !folded; }) });
   const plus = h('button', { class: 'plus', 'data-k': k + 'p' + c.id, 'aria-label': `${k ? '고정 할 일 ' : ''}${c.name}에 할 일 추가`, html: ico(PLUS, 14), onclick: () => openDraft(c.id, date) });
   const box = h(items ? 'section' : 'div', { class: items ? 'cat' : 'chip', style: `--c:${safeColor(c.color)}`,
     ondragover: e => {
@@ -608,8 +618,8 @@ function catView(c, items, date) {
     },
     ondragleave: e => { box.classList.remove('over'); if (!box.contains(e.relatedTarget)) box.classList.remove('before', 'after'); },
     ondrop: e => { e.preventDefault(); if (dragCat) moveCat(c.id, isAfter(e)); else drop(c.id, null, date); } },
-    items ? [h('div', { class: 'cathead' }, name, plus),
-      h('ul', {}, items.map(todoView)), draft && draft.cat === c.id && draft.date === date && draftView()] : [name, plus]);
+    items ? [h('div', { class: 'cathead' }, name, plus, summary, foldBtn),
+      !folded && h('ul', {}, items.map(todoView)), draft && draft.cat === c.id && draft.date === date && draftView()] : [name, plus]);
   return box;
 }
 // 생성일시. 이 기능이 생기기 전에 만든 할 일은 기록이 없어 표시하지 않음
@@ -656,7 +666,10 @@ function drop(cat, beforeId, date) {
     S.todos.splice(i, 0, t);
   }, date !== dragFrom && (date === FIXED ? '고정 할 일로 옮겼습니다.' : `${dayName(date)}로 옮겼습니다.`));
 }
-function openDraft(cat, date) { edit = null; draft = { pre: 'TA', num: '', text: '', ...draft, cat, date }; render(); document.querySelector('.draft .num').focus(); }
+function openDraft(cat, date) {
+  const c = S.cats.find(x => x.id === cat), fk = date === FIXED ? 'foldFixed' : 'fold';
+  if (c[fk]) { c[fk] = false; save(); } // 접힌 카테고리에 추가하면 펼침
+  edit = null; draft = { pre: 'TA', num: '', text: '', ...draft, cat, date }; render(); document.querySelector('.draft .num').focus(); }
 function draftTodo() {
   const t = splitTicket({ id: uid(), at: Date.now(), date: draft.date, cat: draft.cat, title: draft.text.trim(), ticket: ticketOf(draft) || '', memo: '', done: false });
   return t.title || t.ticket ? t : null;
@@ -910,7 +923,7 @@ function catDialog(c) {
 const HELP = [
   ['할 일', [['누르기', '제목, 티켓번호, 링크, 메모 수정'], ['우클릭', '긴급 표시, 다시 하면 해제'], ['끌기', '순서나 카테고리 변경, 고정 할 일로 이동'], ['달력 날짜로 끌기', '그 날짜로 복사'], ['마우스 올리기', 'x로 삭제, 링크가 있으면 링크로 이동']]],
   ['입력할 때', [['Enter', '저장'], ['다른 곳 누르기', '저장하고 닫기'], ['Esc', '저장하지 않고 닫기']]],
-  ['카테고리 이름', [['누르기', '이름, 색상 수정과 삭제'], ['끌기', '카테고리 순서 변경'], ['달력 날짜로 끌기', '그 카테고리의 할 일을 한꺼번에 복사']]],
+  ['카테고리 이름', [['누르기', '이름, 색상 수정과 삭제'], ['끌기', '카테고리 순서 변경'], ['오른쪽 화살표', '접기, 펼치기'], ['달력 날짜로 끌기', '그 카테고리의 할 일을 한꺼번에 복사']]],
   ['달력', [['숫자 / 체크', '남은 할 일 개수 / 모두 완료'], ['끄는 중 화살표에 머물기', '다른 달로 넘기기']]],
   ['핀보드', [['메모 누르기', '크게 보고 수정'], ['링크 누르기', '새 탭으로 열기, 여러 개면 골라서 열기'], ['링크 우클릭', '수정, 삭제'], ['끌기', '원하는 위치로 이동']]]
 ];
