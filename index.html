@@ -255,7 +255,7 @@ input[type=color]{height:48px;padding:6px}
 .pet.held{cursor:grabbing}
 .pet div{position:absolute;inset:0;transform-origin:50% 92%}
 .pet svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.pet.idle div,.pet.sleep div{animation:breathe 2.6s ease-in-out infinite}
+.pet.idle div,.pet.sleep div,.pet.cling div{animation:breathe 2.6s ease-in-out infinite}
 @keyframes breathe{50%{scale:1.015 .975}}
 .bub{animation:bub 2.6s ease-in-out infinite}
 @keyframes bub{0%,100%{scale:.45}50%{scale:1.15}}
@@ -1090,54 +1090,144 @@ addEventListener('keydown', () => lastKey = performance.now(), true);
 const rand = (a, b) => a + Math.random() * (b - a);
 // 입력 중이거나 창이 열려 있으면 얌전히 있음
 const petCalm = () => still.matches || performance.now() - lastKey < 4000 || $('dlg').open || $('memo').open;
-function petState(p, state, sec) { p.state = state; p.t = sec; p.el.className = `pet ${p.kind} ${state === 'grab' ? 'held' : state}`; if (state !== 'walk') petPose(p, state === 'fall' ? 'grab' : state); }
+/* 올라갈 수 있는 박스. 화면을 다시 그려도 찾을 수 있게 이름으로 기억하고, 스크롤하면 동물도 따라 움직임 */
+const LEDGES = { card: '#side .card', board: '.board', note: '#note', day: '[data-box=day]', fixed: '[data-box=fixed]' };
+const ledge = k => document.querySelector(LEDGES[k])?.getBoundingClientRect();
+const topOk = q => q && q.width > 0 && q.top > 60 && q.top < innerHeight - 30; // 머리가 화면 밖으로 나가지 않는 높이만
+const petBase = p => p.on ? innerHeight - ledge(p.on).top : 0;
+const FOOT = 33, HALF = PET_W / 2; // 벽에 붙으면 옆으로 누우니, 몸 중심에서 발까지의 거리
+// 지금 바닥에서 기어오를 수 있는 벽: 화면 양옆과 박스 옆면. side는 벽이 동물의 어느 쪽에 있는지
+function walls() {
+  const list = [{ k: null, side: -1, x: 0 }, { k: null, side: 1, x: innerWidth }];
+  for (const k in LEDGES) {
+    const q = ledge(k); if (!topOk(q) || q.bottom < innerHeight - 4) continue;
+    if (q.right < innerWidth - PET_W) list.push({ k, side: -1, x: q.right });
+    if (q.left > PET_W) list.push({ k, side: 1, x: q.left });
+  }
+  return list;
+}
+const wallX = w => w.x - HALF - w.side * FOOT;
+function petState(p, state, sec) {
+  p.state = state; p.t = sec; p.el.className = `pet ${p.kind} ${state === 'grab' ? 'held' : state}`;
+  if (state !== 'walk' && state !== 'climb') petPose(p, state === 'fall' ? 'grab' : state === 'cling' ? 'idle' : state);
+}
 function petPose(p, pose) { if (p.pose === pose) return; p.pose = pose; for (const v of p.el.firstChild.children) v.toggleAttribute('hidden', v.dataset.pose !== pose); }
 function petDraw(p) {
-  p.x = Math.max(0, Math.min(p.x, innerWidth - PET_W));
+  p.x = Math.max(FOOT - HALF, Math.min(p.x, innerWidth - HALF - FOOT));
+  const body = p.el.firstChild, onWall = p.wall && (p.state === 'climb' || p.state === 'cling');
   p.el.style.transform = `translate(${p.x.toFixed(1)}px,${(-p.y).toFixed(1)}px)`;
-  p.el.firstChild.style.transform = p.dir > 0 && p.kind !== 'tux' && (p.state === 'walk' || p.state === 'idle' || p.state === 'flop') ? 'scaleX(-1)' : ''; // 그림은 왼쪽을 향해 걷는 모양
+  body.style.transformOrigin = onWall ? '50% 50%' : '';
+  body.style.transform = onWall ? `rotate(${p.wall.side * -90}deg)` : p.dir > 0 && p.kind !== 'tux' && (p.state === 'walk' || p.state === 'idle' || p.state === 'flop') ? 'scaleX(-1)' : ''; // 그림은 왼쪽을 향해 걷는 모양
 }
-function jump(p, hops) { p.hops = hops; p.vx = 0; petState(p, 'happy', 1.4); p.vy = still.matches ? 0 : rand(330, 420); }
+function leap(p, vx, vy) { p.on = p.wall = p.goal = null; p.hard = false; p.vx = vx; p.vy = vy; petState(p, 'fall', 0); }
+function jump(p, hops) {
+  if (p.wall) return leap(p, -p.wall.side * rand(120, 260), rand(150, 300));
+  p.hops = hops; p.vx = 0; p.goal = null; petState(p, 'happy', 1.4); p.vy = still.matches ? 0 : rand(330, 420);
+}
 function cheer() { pets.forEach((p, i) => { if (p.state !== 'grab' && p.state !== 'fall') setTimeout(() => { if (pets.includes(p) && p.state !== 'grab') jump(p, 3); }, i * 90); }); wakeZoo(); }
+// 화면 옆벽에서 바로 뛰어들 수 있는 박스 중 하나를 골라, 그보다 살짝 높은 위치를 돌려줌
+function nearLedge(w) {
+  const hs = Object.keys(LEDGES).map(ledge).filter(q => topOk(q) && (w.side < 0 ? q.left : innerWidth - q.right) < 90).map(q => innerHeight - q.top + 14).filter(h => h < innerHeight - PET_W - 8).sort((a, b) => b - a);
+  return hs.length ? hs[Math.floor(Math.random() ** 2.5 * hs.length)] : null;
+}
+function grabWall(p, w, down) { // w에 붙어 오르기 시작. down이면 박스 위에서 옆면을 타고 내려감
+  p.wall = w; p.on = p.goal = null; p.up = down ? -1 : 1; p.phase = 0; p.speed = rand(24, 38);
+  p.depth = w.k ? (down ? 0 : innerHeight - ledge(w.k).top - p.y) : 0; p.aim = !w.k && Math.random() < .75 ? nearLedge(w) : null; p.stop = p.aim || innerHeight * rand(.35, 1.05);
+  petState(p, 'climb', 60);
+}
+function petClimb(p, dt) {
+  const w = p.wall, q = w.k && ledge(w.k), move = p.state === 'climb' ? p.up * p.speed * dt : 0;
+  if (w.k) { // 박스 옆면: 박스 꼭대기를 기준으로 위치를 잡음
+    if (!topOk(q)) return leap(p, 0, 0);
+    w.x = w.side < 0 ? q.right : q.left; p.depth -= move; p.y = innerHeight - q.top - p.depth;
+    if (p.depth <= 0 && p.up > 0) { p.on = w.k; p.wall = null; p.x = w.side < 0 ? q.right - PET_W + 14 : q.left - 14; p.y = petBase(p); p.dir = w.side; return petState(p, 'idle', rand(.8, 2)); }
+    if (p.depth > q.height - 10) return leap(p, 0, 0);
+  } else { w.x = w.side < 0 ? 0 : innerWidth; p.y += move; }
+  p.x = wallX(w);
+  if (p.y <= 0 && p.up < 0) { p.y = 0; p.wall = null; p.dir = -w.side; return petState(p, 'idle', rand(.8, 2)); }
+  if (p.state === 'cling') {
+    if (p.t > 0) return;
+    if (petCalm()) { p.t = 2; return; }
+    if (p.aim) { p.aim = null; return leap(p, -w.side * rand(200, 330), rand(200, 290)); }
+    const n = Math.random(); // 더 오르거나, 내려가거나, 뛰어내림
+    if (n < .4) return leap(p, -w.side * rand(90, 320), rand(60, 260));
+    p.up = n < .75 ? -1 : 1; p.stop = Math.min(innerHeight - PET_W - 10, p.y + rand(60, 220)); return petState(p, 'climb', 60);
+  }
+  if (petCalm()) return petState(p, 'cling', 2);
+  p.phase += dt * p.speed / 8; petPose(p, Math.floor(p.phase) % 2 ? 'step' : 'walk');
+  if (!w.k && p.up > 0 && p.y >= Math.min(p.stop, innerHeight - PET_W - 8)) return petState(p, 'cling', rand(1.2, 4));
+  if (Math.random() < dt * .012) return leap(p, -w.side * 60, 0); // 가끔 손이 미끄러짐
+}
 function petStep(p, dt) {
   if (p.state === 'grab') return;
   p.t -= dt; dt = Math.min(dt, .04);
+  if (p.wall) return petClimb(p, dt);
+  if (p.on && !topOk(ledge(p.on))) { // 스크롤로 박스가 사라지면 떨어짐
+    const q = ledge(p.on); if (q && q.top >= innerHeight - 30) { p.on = null; p.y = Math.max(0, p.y); } leap(p, 0, 0);
+  }
   if (p.state === 'fall' || p.state === 'happy') {
-    p.vy -= 1700 * dt; p.y += p.vy * dt; p.x += p.vx * dt;
-    if (p.x <= 0 || p.x >= innerWidth - PET_W) p.vx *= -.5;
-    if (p.y > 0) return;
-    p.y = 0;
+    const before = p.y; p.vy -= 1700 * dt; p.y += p.vy * dt; p.x += p.vx * dt;
+    if (p.x <= 0 && p.vx < 0 || p.x >= innerWidth - PET_W && p.vx > 0) p.vx *= -.5; // 벽 쪽으로 갈 때만 튕김
+    if (p.state === 'fall' && p.vy < 0) for (const k in LEDGES) { // 지나가던 박스 위에 착지
+      const q = ledge(k), h = innerHeight - (q?.top || 0), mid = p.x + HALF;
+      if (topOk(q) && before >= h - 1 && p.y <= h && mid > q.left + 4 && mid < q.right - 4) { p.on = k; break; }
+    }
+    const base = petBase(p); if (p.y > base) return;
+    p.y = base;
     if (p.state === 'happy') { if (--p.hops > 0 && !still.matches) p.vy = rand(260, 360); else if (p.t <= 0 || !still.matches) petState(p, 'idle', rand(1, 2.5)); }
-    else if (p.vy < -520) { p.vy *= -.3; p.vx *= .6; p.hard = true; }
+    else if (p.vy < -520) { p.vy *= -.3; p.vx *= .6; p.hard = true; p.on = null; p.y += 1; }
     else petState(p, p.hard ? 'flop' : 'idle', rand(1, 1.9));
     return;
   }
+  p.y = petBase(p);
   if (p.state === 'walk') {
-    if (petCalm()) return petState(p, 'idle', 1.5);
+    if (petCalm()) { p.goal = null; return petState(p, 'idle', 1.5); }
     p.x += p.dir * p.speed * dt; p.phase += dt * p.speed / 7; petPose(p, Math.floor(p.phase) % 2 ? 'step' : 'walk');
-    if (Math.random() < dt * (p.kind === 'tux' ? .09 : .045)) return petState(p, 'flop', rand(1.4, 2.4)); // 가끔 혼자 넘어짐
-    if (p.x <= 0) p.dir = 1; if (p.x >= innerWidth - PET_W) p.dir = -1;
+    if (Math.random() < dt * (p.kind === 'tux' ? .09 : .045)) { p.goal = null; return petState(p, 'flop', rand(1.4, 2.4)); } // 가끔 혼자 넘어짐
+    if (p.goal) { // 벽까지 걸어가서 오름
+      const to = wallX(p.goal); if ((to - p.x) * p.dir <= 1) { p.x = to; return grabWall(p, p.goal); }
+    } else if (p.on) { // 박스 끝: 돌아서거나, 옆면을 타고 내려가거나, 뛰어내림
+      const q = ledge(p.on), mid = p.x + HALF, end = mid < q.left + 12 ? -1 : mid > q.right - 12 ? 1 : 0;
+      if (end && end === p.dir) {
+        const n = Math.random(), room = end < 0 ? q.left > PET_W : q.right < innerWidth - PET_W;
+        if (n < .4 || !room) p.dir = -end; else if (n < .7) return grabWall(p, { k: p.on, side: -end, x: end < 0 ? q.left : q.right }, true); else return leap(p, end * rand(70, 160), rand(120, 260));
+      }
+    } else { if (p.x <= 0) p.dir = 1; if (p.x >= innerWidth - PET_W) p.dir = -1; }
   }
   if (p.t > 0) return;
-  if (p.state !== 'idle') return petState(p, 'idle', rand(1.5, 4));
+  if (p.state !== 'idle') { p.goal = null; return petState(p, 'idle', rand(1.5, 4)); }
   const n = Math.random();
-  if (n < .28) return petState(p, 'sleep', rand(9, 20));
-  if (n < .45 || petCalm()) return petState(p, 'idle', rand(2, 5));
-  p.dir = Math.random() < .5 ? -1 : 1; p.speed = rand(20, 34); petState(p, 'walk', rand(3, 8));
+  if (n < .2) return petState(p, 'sleep', rand(9, 20));
+  if (n < .35 || petCalm()) return petState(p, 'idle', rand(2, 5));
+  if (n < .7 && !p.on) { // 가까운 벽일수록 자주 고름
+    const w = walls().sort((a, b) => Math.abs(wallX(a) - p.x) - Math.abs(wallX(b) - p.x))[Math.floor(Math.random() ** 1.6 * walls().length)];
+    p.goal = w; p.dir = wallX(w) > p.x ? 1 : -1; p.speed = rand(34, 52); return petState(p, 'walk', 40);
+  }
+  p.dir = Math.random() < .5 ? -1 : 1; p.speed = rand(22, 38); petState(p, 'walk', rand(4, 10));
 }
 // 움직이는 동물이 없으면 천천히 확인해서 부담을 줄임
 function zooTick(now) {
   petTimer = null; if (!pets.length) return;
   const dt = Math.max(0, Math.min((now - petLast) / 1000, .3)); petLast = now;
   for (const p of pets) { petStep(p, dt); petDraw(p); }
-  if (pets.some(p => p.state !== 'idle' && p.state !== 'sleep')) petTimer = requestAnimationFrame(zooTick);
+  if (pets.some(p => !['idle', 'sleep', 'cling'].includes(p.state))) petTimer = requestAnimationFrame(zooTick);
   else petTimer = -setTimeout(() => { petTimer = requestAnimationFrame(zooTick); }, 150);
 }
+addEventListener('scroll', () => { if (pets.some(p => p.on || p.wall?.k)) wakeZoo(); }, { passive: true });
 function stopZoo() { if (petTimer < 0) clearTimeout(-petTimer); else if (petTimer) cancelAnimationFrame(petTimer); petTimer = null; }
 function wakeZoo() { stopZoo(); if (pets.length) { petLast = performance.now(); petTimer = requestAnimationFrame(zooTick); } }
+// 동물이 가린 버튼이나 할 일을 누르면 동물 대신 그것을 누른 것으로 처리
+function pressBelow(x, y) {
+  const el = document.elementsFromPoint(x, y).find(e => !$('zoo').contains(e))?.closest('button, a, input, textarea, .pin, [role=button]'); if (!el || el.disabled) return false;
+  setTimeout(() => {
+    if (el.matches('.pin')) { const q = S && pins().find(q => 'n' + q.id === el.dataset.k); if (q) activate(q); }
+    else if (el.matches('input, textarea')) el.focus(); else el.click();
+  });
+  return true;
+}
 function makePet(kind) {
   const el = h('div', { html: `<div>${POSE.map(m => petSvg(kind, m)).join('')}</div>` });
-  const p = { kind, el, x: rand(0, innerWidth - PET_W), y: 0, vx: 0, vy: 0, dir: Math.random() < .5 ? -1 : 1, phase: 0, speed: 26, hops: 0 };
+  const p = { kind, el, x: rand(0, innerWidth - PET_W), y: 0, vx: 0, vy: 0, on: null, wall: null, goal: null, dir: Math.random() < .5 ? -1 : 1, phase: 0, speed: 26, hops: 0 };
   petState(p, 'idle', rand(.5, 3)); petDraw(p);
   el.addEventListener('mousedown', e => e.preventDefault()); // 쓰던 입력칸의 포커스를 뺏지 않음
   el.addEventListener('pointerdown', e => {
@@ -1146,13 +1236,13 @@ function makePet(kind) {
     el.setPointerCapture(e.pointerId);
     const move = ev => {
       if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
-      if (!moved) { moved = true; petState(p, 'grab', 0); }
+      if (!moved) { moved = true; p.on = p.wall = p.goal = null; petState(p, 'grab', 0); }
       p.x = ev.clientX - ox; p.y = Math.max(0, Math.min(innerHeight - PET_W, innerHeight - ev.clientY - oy)); petDraw(p);
       trail.push([ev.timeStamp, ev.clientX, ev.clientY]); if (trail.length > 5) trail.shift();
     };
     const end = ev => {
       for (const t of ['pointermove', 'pointerup', 'pointercancel']) el.removeEventListener(t, t === 'pointermove' ? move : end);
-      if (!moved) { if (ev.type === 'pointerup') { jump(p, 1); wakeZoo(); } return; }
+      if (!moved) { if (ev.type === 'pointerup' && !pressBelow(ev.clientX, ev.clientY)) { jump(p, 1); wakeZoo(); } return; }
       const a = trail[0], b = trail.at(-1), dt = (b[0] - a[0]) / 1000, fresh = dt > 0 && ev.timeStamp - b[0] < 80, lim = v => Math.max(-900, Math.min(900, v));
       p.vx = fresh ? lim((b[1] - a[1]) / dt) : 0; p.vy = fresh ? lim((a[2] - b[2]) / dt) : 0; p.hard = false; petState(p, 'fall', 0); wakeZoo();
     };
@@ -1191,7 +1281,7 @@ const HELP = [
   ['핀보드', [['+ 메모', '메모지 붙이기, 누르면 크게 보고 수정'], ['+ 링크', '바로가기 붙이기, 주소 여러 개도 가능'], ['링크 누르기', '새 탭으로 열기, 여러 개면 골라서 열기'], ['링크 우클릭', '수정, 삭제'], ['끌기', '원하는 위치로 이동, 겹치기 가능']]],
   ['메모보드', [['입력', '자유 메모, 멈추면 자동 저장']]],
   ['저장과 보안', [['파일에 자동 저장하기', '내 PC의 파일에도 저장 (Chrome, Edge)'], ['백업 및 설정', '백업, 복원, 할 일 가져오기, 이미지, 비밀번호'], ['잠그기', '비밀번호를 넣어야 다시 열림']]],
-  ['화면', [['해, 달, 눈 아이콘', '라이트, 다크, 블루라이트 차단 선택'], ['발바닥 아이콘', '시메지 켜기, 끄기와 동물 선택'], ['시메지', '누르면 폴짝, 끌면 집어 던지기, 할 일을 끝내면 기뻐함']]]
+  ['화면', [['해, 달, 눈 아이콘', '라이트, 다크, 블루라이트 차단 선택'], ['발바닥 아이콘', '시메지 켜기, 끄기와 동물 선택'], ['시메지', '누르면 폴짝, 끌면 집어 던지기. 벽과 박스 위도 올라가고, 할 일을 끝내면 기뻐함']]]
 ];
 function helpDialog() {
   dialog('사용법', h('div', { class: 'guide' }, HELP.map(([name, rows]) => h('section', {}, h('h4', {}, name), h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))))),
