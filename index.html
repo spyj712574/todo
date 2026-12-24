@@ -262,13 +262,15 @@ input[type=color]{height:48px;padding:6px}
 [data-theme=dark] .pet{filter:brightness(.94)}
 [data-theme=dark] :is(.pet.tux,#petmenu [data-k=pet-tux] svg){filter:drop-shadow(0 0 .8px #b9b4cc) drop-shadow(0 0 .8px #b9b4cc)}
 @media(prefers-reduced-motion:reduce){.pet div,.bub{animation:none!important}}
-#petmenu .who{display:flex;align-items:center;gap:8px;width:100%;padding:3px 12px 3px 6px;border-radius:9px;font-size:14px;color:var(--sub)}
+#petmenu .who{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 6px;font-size:14px;font-weight:600}
 #petmenu .who svg{width:42px;height:42px;display:block}
-#petmenu .who[aria-checked=false] svg{filter:grayscale(1);opacity:.45}
-#petmenu .who[aria-checked=true]{color:var(--ink);font-weight:600}
-#petmenu .who::after{content:"";width:16px;height:16px;margin-left:auto;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--edge)}
-#petmenu .who[aria-checked=true]::after{background:var(--accbg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.300l2.700 2.700L12 5.500' fill='none' stroke='%23fff' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");box-shadow:none}
-#petmenu .who:hover{background:var(--soft)}
+#petmenu .who span{min-width:58px;margin-right:auto}
+#petmenu .who.none{color:var(--sub);font-weight:400}
+#petmenu .who.none svg{filter:grayscale(1);opacity:.45}
+#petmenu .who button{width:26px;height:26px;border-radius:8px;background:var(--soft);font-size:16px;line-height:1;font-weight:600}
+#petmenu .who button:hover{background:var(--hover)}
+#petmenu .who button[aria-disabled=true]{opacity:.35;cursor:default}
+#petmenu .who b{min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
 #petmenu .onoff{display:flex;align-items:center;justify-content:space-between;gap:24px;width:100%;padding:8px 12px;border-radius:9px;font-size:14px;font-weight:650}
 #petmenu .onoff:hover{background:var(--soft)}
 #petmenu .onoff i{position:relative;width:34px;height:20px;border-radius:10px;background:var(--edge);transition:background .15s}
@@ -1081,9 +1083,12 @@ const petSvg = (kind, m) => `<svg viewBox="-6 -14 132 132" data-pose="${m}">` + 
   + (m === 'sleep' ? '<g fill="#8f88b8" font-weight="800"><text x="96" y="30" font-size="13">z</text><text x="106" y="17" font-size="17">z</text></g>' : m === 'happy' ? '<path d="M12 30l-5-5M108 30l5-5M8 44H2M112 44h6" stroke="#f2b84b" stroke-width="3" stroke-linecap="round"/>' : '') + '</svg>';
 
 const PETS = 'todo.pets.v1', PET_W = 78, still = matchMedia('(prefers-reduced-motion: reduce)');
+const PET_MAX = 5; // 종류마다 최대 마릿수
+// 저장 모양: { on, n: { tux: 2, cat: 1 } }. 예전의 { on, who: ['tux'] }도 읽음
 function readPets(text) {
-  try { const v = JSON.parse(text); if (v) return { on: v.on !== false, who: Object.keys(ANIMALS).filter(k => v.who.includes(k)) }; } catch {}
-  return { on: true, who: Object.keys(ANIMALS) };
+  const kinds = Object.keys(ANIMALS), make = (on, f) => ({ on, n: Object.fromEntries(kinds.map(k => [k, Math.max(0, Math.min(PET_MAX, Math.floor(Number(f(k))) || 0))])) });
+  try { const v = JSON.parse(text); if (v) return make(v.on !== false, k => v.n ? v.n[k] : v.who.includes(k) ? 1 : 0); } catch {}
+  return make(true, () => 1);
 }
 let petSet = readPets(localStorage.getItem(PETS)), pets = [], petLast = 0, petTimer = null, lastKey = 0;
 addEventListener('keydown', () => lastKey = performance.now(), true);
@@ -1124,7 +1129,7 @@ function jump(p, hops) {
   if (p.wall) return leap(p, -p.wall.side * rand(120, 260), rand(150, 300));
   p.hops = hops; p.vx = 0; p.goal = null; petState(p, 'happy', 1.4); p.vy = still.matches ? 0 : rand(330, 420);
 }
-function cheer() { pets.forEach((p, i) => { if (p.state !== 'grab' && p.state !== 'fall') setTimeout(() => { if (pets.includes(p) && p.state !== 'grab') jump(p, 3); }, i * 90); }); wakeZoo(); }
+function cheer() { pets.forEach((p, i) => { if (p.state !== 'grab' && p.state !== 'fall') setTimeout(() => { if (pets.includes(p) && p.state !== 'grab') jump(p, 3); }, i % 6 * 90); }); wakeZoo(); }
 // 화면 옆벽에서 바로 뛰어들 수 있는 박스 중 하나를 골라, 그보다 살짝 높은 위치를 돌려줌
 function nearLedge(w) {
   const hs = Object.keys(LEDGES).map(ledge).filter(q => topOk(q) && (w.side < 0 ? q.left : innerWidth - q.right) < 90).map(q => innerHeight - q.top + 14).filter(h => h < innerHeight - PET_W - 8).sort((a, b) => b - a);
@@ -1252,20 +1257,26 @@ function makePet(kind) {
 }
 // 설정과 잠금 상태에 맞춰 동물을 넣고 뺌
 function syncZoo() {
-  const want = S && petSet.on ? petSet.who : [];
-  pets = pets.filter(p => want.includes(p.kind) || p.el.remove());
-  for (const k of want) if (!pets.some(p => p.kind === k)) { const p = makePet(k); pets.push(p); $('zoo').append(p.el); }
+  for (const k in ANIMALS) {
+    const want = S && petSet.on ? petSet.n[k] : 0, have = pets.filter(p => p.kind === k);
+    for (const p of have.slice(want)) { p.el.remove(); pets.splice(pets.indexOf(p), 1); }
+    for (let i = have.length; i < want; i++) { const p = makePet(k); pets.push(p); $('zoo').append(p.el); }
+  }
   const b = document.querySelector('[data-k=pet]'); if (b) b.classList.toggle('on', petSet.on);
   wakeZoo();
 }
 function setPets(v) { petSet = v; try { localStorage.setItem(PETS, JSON.stringify(v)); } catch {} syncZoo(); petMenu(); }
 function petMenu() {
   const box = $('petmenu'), k = document.activeElement?.dataset?.k; box.classList.toggle('off', !petSet.on);
-  box.replaceChildren(h('button', { class: 'onoff', role: 'switch', 'data-k': 'pet-on', 'aria-checked': String(petSet.on), onclick: () => setPets({ on: !petSet.on, who: petSet.on || petSet.who.length ? petSet.who : Object.keys(ANIMALS) }) }, '시메지', h('i')),
-    ...Object.entries(ANIMALS).map(([id, [name]]) => h('button', { class: 'who', role: 'checkbox', 'data-k': 'pet-' + id, 'aria-checked': String(petSet.who.includes(id)), onclick: () => {
-      const has = petSet.who.includes(id), who = Object.keys(ANIMALS).filter(x => x === id ? !has : petSet.who.includes(x));
-      setPets({ on: has ? petSet.on && who.length > 0 : true, who }); // 꺼진 상태에서 동물을 고르면 켜짐
-    } }, h('i', { html: petSvg(id, 'idle') }), name)));
+  const total = Object.values(petSet.n).reduce((a, b) => a + b, 0);
+  // 한 마리도 없을 때 켜면 한 마리씩, 꺼진 상태에서 늘리면 자동으로 켜짐
+  const toggle = () => setPets({ on: !petSet.on, n: petSet.on || total ? petSet.n : Object.fromEntries(Object.keys(ANIMALS).map(x => [x, 1])) });
+  const add = (id, d) => { const v = Math.max(0, Math.min(PET_MAX, petSet.n[id] + d)); setPets({ on: d > 0 || (petSet.on && total + d > 0), n: { ...petSet.n, [id]: v } }); };
+  box.replaceChildren(h('button', { class: 'onoff', role: 'switch', 'data-k': 'pet-on', 'aria-checked': String(petSet.on), onclick: toggle }, '시메지', h('i')),
+    ...Object.entries(ANIMALS).map(([id, [name]]) => h('div', { class: petSet.n[id] ? 'who' : 'who none', role: 'group', 'aria-label': name, 'data-k': 'pet-' + id }, h('i', { html: petSvg(id, 'idle') }), h('span', {}, name),
+      h('button', { 'data-k': 'less-' + id, 'aria-label': `${name} 줄이기`, 'aria-disabled': String(petSet.n[id] === 0), onclick: () => petSet.n[id] > 0 && add(id, -1) }, '−'),
+      h('b', { 'aria-live': 'polite' }, String(petSet.n[id])),
+      h('button', { 'data-k': 'more-' + id, 'aria-label': `${name} 늘리기`, 'aria-disabled': String(petSet.n[id] === PET_MAX), onclick: () => petSet.n[id] < PET_MAX && add(id, 1) }, '+'))));
   if (k) box.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus();
 }
 $('petmenu').addEventListener('toggle', e => { if (e.newState === 'open') { petMenu(); underButton($('petmenu'), 'pet'); } });
@@ -1281,7 +1292,7 @@ const HELP = [
   ['핀보드', [['+ 메모', '메모지 붙이기, 누르면 크게 보고 수정'], ['+ 링크', '바로가기 붙이기, 주소 여러 개도 가능'], ['링크 누르기', '새 탭으로 열기, 여러 개면 골라서 열기'], ['링크 우클릭', '수정, 삭제'], ['끌기', '원하는 위치로 이동, 겹치기 가능']]],
   ['메모보드', [['입력', '자유 메모, 멈추면 자동 저장']]],
   ['저장과 보안', [['파일에 자동 저장하기', '내 PC의 파일에도 저장 (Chrome, Edge)'], ['백업 및 설정', '백업, 복원, 할 일 가져오기, 이미지, 비밀번호'], ['잠그기', '비밀번호를 넣어야 다시 열림']]],
-  ['화면', [['해, 달, 눈 아이콘', '라이트, 다크, 블루라이트 차단 선택'], ['발바닥 아이콘', '시메지 켜기, 끄기와 동물 선택'], ['시메지', '누르면 폴짝, 끌면 집어 던지기. 벽과 박스 위도 올라가고, 할 일을 끝내면 기뻐함']]]
+  ['화면', [['해, 달, 눈 아이콘', '라이트, 다크, 블루라이트 차단 선택'], ['발바닥 아이콘', '시메지 켜기, 끄기와 종류별 마릿수'], ['시메지', '누르면 폴짝, 끌면 집어 던지기. 벽과 박스 위도 올라가고, 할 일을 끝내면 기뻐함']]]
 ];
 function helpDialog() {
   dialog('사용법', h('div', { class: 'guide' }, HELP.map(([name, rows]) => h('section', {}, h('h4', {}, name), h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))))),
