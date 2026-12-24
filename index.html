@@ -8,8 +8,19 @@
 <title>할 일</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235a4fdc'/%3E%3Cpath d='M9 16.5l5 5 9-11' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<script>/* 화면 모드를 먼저 적용해 깜빡임 방지 */ try { document.documentElement.dataset.theme = localStorage.getItem('todo.theme.v1') || 'light'; } catch {}</script>
 <style>
-:root{--ink:#25233a;--sub:#6d6a85;--line:#ececf0;--soft:#f5f5f7;--bg:#fff;--acc:#5a4fdc;--red:#cf2f4a;--blue:#2563c9;--shadow:0 0 0 1px var(--line)}
+:root{color-scheme:light;--ink:#25233a;--sub:#6d6a85;--faint:#777485;--line:#ececf0;--edge:#c9c8d4;--soft:#f5f5f7;--hover:#e8e6f5;--bg:#fff;--card:#fff;--board:#fafafb;--row:#f8f7fd;--empty:#f3f3f6;--field:#eceaf6;--acc:#5a4fdc;--accbg:#5a4fdc;--accbg2:#4a3fc8;--accsoft:#e9e6fb;--red:#cf2f4a;--redsoft:#fde3e6;--blue:#2563c9;--ok:#2b7a4b;
+--urg:#fff0f1;--urg2:#ffe7e9;--urgline:#f0808c;--urgdone:#fff8f8;--urgdoneline:#f8cdd2;--toastlink:#c9c3ff;--shade:#25204d73;--tagbg:24%;--tagbg2:14%;--mk:48%;--shadow:0 0 0 1px var(--line)}
+[data-theme=dark]{color-scheme:dark;--ink:#e9e8f1;--sub:#a9a7bc;--faint:#918fa6;--line:#33323e;--edge:#55536a;--soft:#2b2a35;--hover:#383645;--bg:#16151b;--card:#1f1e26;--board:#1b1a21;--row:#272631;--empty:#2b2a35;--field:#34323f;--acc:#aea6fa;--accbg:#6558de;--accbg2:#7569e8;--accsoft:#37335a;--red:#ff8494;--redsoft:#4a2730;--blue:#82b1ff;--ok:#7ccb9b;
+--urg:#3a2229;--urg2:#44272f;--urgline:#b8505f;--urgdone:#291e24;--urgdoneline:#5a343d;--toastlink:#5a4fdc;--shade:#000000a6;--tagbg:28%;--tagbg2:17%;--mk:52%;--tagdone:#b9b7c9}
+[data-theme=warm]{--ink:#40352a;--sub:#75654f;--faint:#7d6d57;--line:#e6d9bf;--edge:#cbb994;--soft:#f3e8d0;--hover:#eadcbd;--bg:#f7eedb;--card:#fdf7e8;--board:#faf1de;--row:#f8eed9;--empty:#f0e5cd;--field:#efe2c6;--acc:#96560f;--accbg:#a4621a;--accbg2:#8b5113;--accsoft:#f2dfbb;--red:#b83a34;--redsoft:#f6d9c8;--blue:#4c6f86;--ok:#54743a;
+--urg:#fbe3d3;--urg2:#f8d9c5;--urgline:#dd8468;--urgdone:#fbefdf;--urgdoneline:#eccbb2;--toastlink:#f3cf94;--shade:#3a2c1a73;--tagbg:27%;--tagbg2:17%;--mk:46%}
+/* 블루라이트 차단: 바탕뿐 아니라 카테고리와 메모지 색도 따뜻하게 */
+[data-theme=warm] :is(.check,.photo,.pin.link svg,.fanlinks svg),[data-theme=warm] .name::before{filter:sepia(.3)}
+[data-theme=warm] :is(.pin,.sheet,.sw){--p:color-mix(in srgb,var(--d) 27%,#fff3d9)!important}
+/* 어두운 화면에서는 메모지도 어두운 파스텔로 */
+[data-theme=dark] :is(.pin,.sheet,.sw){--p:color-mix(in srgb,var(--d) 30%,#1f1e26)!important}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;min-height:100vh;color:var(--ink);background:var(--bg);font:15px/1.5 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
@@ -17,48 +28,48 @@ button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .btn{padding:9px 15px;border-radius:12px;background:var(--soft);font-weight:600;transition:background .15s}
-.btn:hover{background:#e8e6f5}
-.btn.main{background:var(--acc);color:#fff}
-.btn.main:hover{background:#4a3fc8}
+.btn:hover{background:var(--hover)}
+.btn.main{background:var(--accbg);color:#fff}
+.btn.main:hover{background:var(--accbg2)}
 .btn.danger{color:var(--red)}
 .btn:disabled{opacity:.45;cursor:default}
 
 #lock{min-height:100vh;display:grid;place-items:center;padding:24px}
-#lock form{width:100%;max-width:360px;display:grid;gap:12px;background:#fff;border-radius:28px;padding:36px 32px 28px;box-shadow:var(--shadow)}
+#lock form{width:100%;max-width:360px;display:grid;gap:12px;background:var(--card);border-radius:28px;padding:36px 32px 28px;box-shadow:var(--shadow)}
 #lock h1{font-size:22px;margin:0;text-align:center;letter-spacing:-.03em}
 #lock p{margin:0;color:var(--sub);font-size:14px;text-align:center;word-break:keep-all}
 #lock .btn{padding:12px}
 .links{display:flex;gap:18px;justify-content:center;font-size:13px;color:var(--sub)}
 .links button:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-input,textarea,select{width:100%;padding:11px 13px;border:1.5px solid #d3d0e4;border-radius:12px;background:#fff}
-input:focus,textarea:focus,select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px #5a4fdc26}
+input,textarea,select{width:100%;padding:11px 13px;border:1.5px solid var(--edge);border-radius:12px;background:var(--card)}
+input:focus,textarea:focus,select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 16%,transparent)}
 .err{color:var(--red)!important;font-size:14px;min-height:21px}
 
 #app{max-width:1120px;margin:0 auto;padding:36px 24px 80px;display:grid;grid-template-columns:372px minmax(0,1fr);gap:28px;align-items:start}
 aside,#side{display:grid;gap:18px;min-width:0}
-#note{display:block;min-height:170px;max-height:460px;field-sizing:content;resize:vertical;padding:14px 16px;border:0;border-radius:18px;background:#fff;box-shadow:var(--shadow);font-size:14px;line-height:1.7}
+#note{display:block;min-height:170px;max-height:460px;field-sizing:content;resize:vertical;padding:14px 16px;border:0;border-radius:18px;background:var(--card);box-shadow:var(--shadow);font-size:14px;line-height:1.7}
 #note:focus{box-shadow:0 0 0 1.5px var(--acc)}
-#note::placeholder{color:#7b788f}
+#note::placeholder{color:var(--faint)}
 aside.stick{position:sticky;top:36px}
-.card{background:#fff;border-radius:18px;padding:24px 22px 20px;box-shadow:var(--shadow)}
+.card{background:var(--card);border-radius:18px;padding:24px 22px 20px;box-shadow:var(--shadow)}
 .boardhead{display:flex;align-items:center;justify-content:space-between;padding:0 8px 6px}
 .boardhead h2{font-size:15px;margin:0;letter-spacing:-.02em}
-.board{position:relative;border-radius:18px;background:#fafafb;box-shadow:inset 0 0 0 1px var(--line)}
+.board{position:relative;border-radius:18px;background:var(--board);box-shadow:inset 0 0 0 1px var(--line)}
 .board>p{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--sub);font-size:13px;pointer-events:none}
-.pin{position:absolute;left:calc(10px + var(--x)*(100% - 124px));top:calc(12px + var(--y)*1px);width:104px;height:58px;padding:11px 11px 8px;border-radius:10px;background:var(--p);box-shadow:0 0 0 1.5px #fafafb,0 2px 7px #1c1a2e1f;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.pin:hover{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--d) 50%,#fff),0 2px 7px #1c1a2e1f}
-.pin.moving{cursor:grabbing;box-shadow:0 0 0 1.5px #fff,0 12px 24px -6px #1c1a2e4d}
+.pin{position:absolute;left:calc(10px + var(--x)*(100% - 124px));top:calc(12px + var(--y)*1px);width:104px;height:58px;padding:11px 11px 8px;border-radius:10px;background:var(--p);box-shadow:0 0 0 1.5px var(--board),0 2px 7px #1c1a2e1f;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.pin:hover{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--d) 50%,var(--card)),0 2px 7px #1c1a2e1f}
+.pin.moving{cursor:grabbing;box-shadow:0 0 0 1.5px var(--card),0 12px 24px -6px #1c1a2e4d}
 
 .pin span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;line-height:18px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pin span::first-line{font-weight:650}
 #memo{padding:0;border-radius:18px;width:min(460px,calc(100vw - 32px));overflow:visible}
 .pin.link{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 6px;background:none;box-shadow:none;--i:color-mix(in srgb,var(--d) 34%,#fff);--b:color-mix(in srgb,var(--d) 78%,#fff);cursor:pointer}
-.pin.link:hover{background:#25233a0d}
+.pin.link:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .pin.link.moving{cursor:grabbing;background:none;box-shadow:none}
 .pin.link svg{display:block}
 .pin.link span{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;line-height:16px}
 .boardhead h2{margin-right:auto}
-#fan{position:fixed;inset:auto;margin:0;border:0;padding:14px;border-radius:18px;background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),0 16px 40px -10px #1c1a2e40;max-width:min(340px,calc(100vw - 16px));max-height:min(420px,calc(100vh - 16px));overflow:auto}
+#fan{position:fixed;inset:auto;margin:0;border:0;padding:14px;border-radius:18px;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 16px 40px -10px #1c1a2e40;max-width:min(340px,calc(100vw - 16px));max-height:min(420px,calc(100vh - 16px));overflow:auto}
 #fan strong{display:block;font-size:13.5px;padding:0 42px 8px 6px;overflow-wrap:anywhere}
 .fanlinks{display:flex;flex-wrap:wrap;gap:4px}
 .fanlinks a{--i:color-mix(in srgb,var(--d) 34%,#fff);--b:color-mix(in srgb,var(--d) 78%,#fff);display:flex;flex-direction:column;align-items:center;gap:4px;width:92px;padding:8px 6px;border-radius:12px;color:inherit;text-decoration:none}
@@ -83,13 +94,13 @@ aside.stick{position:sticky;top:36px}
 
 .sheet textarea{flex:1;border:0;padding:0;background:none;resize:none;border-radius:0;font-size:16px;line-height:1.7}
 .sheet textarea:focus{box-shadow:none}
-.sheet textarea::placeholder{color:#6d6a85}
+.sheet textarea::placeholder{color:var(--sub)}
 .tools{display:flex;align-items:center;gap:9px;padding-top:14px}
 .sw{width:22px;height:22px;border-radius:50%;background:var(--p);box-shadow:inset 0 0 0 1.5px var(--d)}
-.sw[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--d),0 0 0 2px #fff,0 0 0 4px var(--d)}
+.sw[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--d),0 0 0 2px var(--card),0 0 0 4px var(--d)}
 .tools .rm{margin-left:auto;color:var(--red);font-size:14px;font-weight:600;padding:6px 8px}
-.tools .ok{font-size:14px;font-weight:650;padding:6px 14px;border-radius:10px;background:#ffffffb3}
-.tools .ok:hover{background:#fff}
+.tools .ok{font-size:14px;font-weight:650;padding:6px 14px;border-radius:10px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.tools .ok:hover{background:var(--card)}
 .calhead{display:flex;align-items:center;gap:4px;margin:0 0 18px 6px}
 .calhead h1{font-size:20px;margin:0;flex:1;letter-spacing:-.03em}
 .icon{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--sub)}
@@ -100,22 +111,22 @@ aside.stick{position:sticky;top:36px}
 .sun{color:var(--red)}.sat{color:var(--blue)}
 .day{display:grid;justify-items:center;gap:3px;padding:6px 0 4px;border-radius:12px;font-size:13px}
 .day:hover{background:var(--soft)}
-.day.over{background:#e9e6fb;box-shadow:0 0 0 2px var(--acc)}
-.mark{position:relative;width:24px;height:24px;border-radius:7px;overflow:hidden;background:#f3f3f6}
+.day.over{background:var(--accsoft);box-shadow:0 0 0 2px var(--acc)}
+.mark{position:relative;width:24px;height:24px;border-radius:7px;overflow:hidden;background:var(--empty)}
 .fill{position:absolute;inset:-6px;display:grid;filter:blur(2px)} /* 경계면만 살짝 번지게. 바깥쪽은 잘려서 안 보임 */
 .n2,.n3,.n4{grid-template-columns:1fr 1fr}
 .n3 i:last-of-type{grid-column:1/-1}
 .mark em{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink);font-size:12px;font-weight:700;font-style:normal;line-height:1}
 .day b{min-width:26px;line-height:20px;border-radius:7px;font-weight:550;font-variant-numeric:tabular-nums}
 .day.now b{font-weight:850;color:var(--acc)}
-.day.sel b{background:var(--ink);color:#fff;font-weight:700}
+.day.sel b{background:var(--ink);color:var(--card);font-weight:700}
 .foot{display:flex;gap:8px;margin-top:14px}
 .foot .btn{font-size:13px;color:var(--sub);background:none;padding:6px 8px}
 .foot .btn:hover{color:var(--ink)}
 
 .file{display:block;margin:6px 8px 0;font-size:13px;color:var(--sub);text-align:left;overflow-wrap:anywhere}
 button.file{font-weight:600;color:var(--acc)}button.file:hover{text-decoration:underline;text-underline-offset:3px}
-.file.ok{color:#2b7a4b}.file.bad{color:var(--red)}
+.file.ok{color:var(--ok)}.file.bad{color:var(--red)}
 .dayhead{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:6px 4px 22px}
 .dayhead .what{flex:1;min-width:200px}
 .dayhead h2{font-size:25px;line-height:1.25;margin:0;letter-spacing:-.035em}
@@ -124,7 +135,7 @@ button.file{font-weight:600;color:var(--acc)}button.file:hover{text-decoration:u
 .dayhead .btn:hover{background:var(--soft)}
 .photo{width:64px;height:64px;border-radius:20px;background:#fff;overflow:hidden;flex:none}
 .photo img{display:block;width:100%;height:100%;object-fit:contain}
-.panel{background:#fff;border-radius:18px;padding:8px 22px 14px;box-shadow:var(--shadow)}
+.panel{background:var(--card);border-radius:18px;padding:8px 22px 14px;box-shadow:var(--shadow)}
 .cat{padding:14px 0 10px}
 .cat.over{box-shadow:inset 0 0 0 2px var(--c);border-radius:14px}
 .cathead{display:flex;align-items:center;gap:4px}
@@ -134,17 +145,17 @@ button.file{font-weight:600;color:var(--acc)}button.file:hover{text-decoration:u
 .name{cursor:pointer;user-select:none;-webkit-user-select:none}
 .name:hover{color:var(--acc)}
 .plus{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}
-.plus:hover{background:color-mix(in srgb,var(--c) 15%,#fff);color:var(--ink)}
+.plus:hover{background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--ink)}
 ul{list-style:none;margin:6px 0 0;padding:0}
 .todo{position:relative;display:flex;gap:12px;padding:8px;margin:0 -4px;border-radius:13px;align-items:flex-start}
-.todo:hover{background:#f8f7fd}
-.todo.urgent{background:#fff0f1;box-shadow:inset 0 0 0 1.5px #f0808c;margin-top:4px;margin-bottom:4px}
-.todo.urgent:hover{background:#ffe7e9}
-.todo.urgent.done{background:#fff8f8;box-shadow:inset 0 0 0 1.5px #f8cdd2}
+.todo:hover{background:var(--row)}
+.todo.urgent{background:var(--urg);box-shadow:inset 0 0 0 1.5px var(--urgline);margin-top:4px;margin-bottom:4px}
+.todo.urgent:hover{background:var(--urg2)}
+.todo.urgent.done{background:var(--urgdone);box-shadow:inset 0 0 0 1.5px var(--urgdoneline)}
 .todo.over,.todo.urgent.over{box-shadow:0 -2px 0 var(--c)}
-.check{width:23px;height:23px;border-radius:8px;border:1.5px solid #c4c4cf;flex:none;display:grid;place-items:center;color:var(--c);transition:background .15s}
+.check{width:23px;height:23px;border-radius:8px;border:1.5px solid var(--edge);flex:none;display:grid;place-items:center;color:var(--c);transition:background .15s}
 .check svg{opacity:0}
-.check:hover{background:color-mix(in srgb,var(--c) 15%,#fff)}.check:hover svg{opacity:1}
+.check:hover{background:color-mix(in srgb,var(--c) 15%,var(--card))}.check:hover svg{opacity:1}
 .check[aria-checked=true]{background:var(--c);border-color:var(--c);color:#fff}.check[aria-checked=true] svg{opacity:1}
 .text{cursor:pointer;flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;border-radius:6px}
 .done .t{color:var(--sub)}
@@ -155,34 +166,40 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .edit .url{display:block;font-size:13px;color:var(--acc);margin-top:7px}
 .edit .url:focus,.edit textarea:focus{box-shadow:0 1px 0 var(--line)}
 .edit textarea{display:block;font-size:13px;color:var(--sub);resize:none;overflow:hidden;margin-top:6px}
-.at{flex:none;font-size:11.5px;line-height:24px;color:#777485;font-variant-numeric:tabular-nums;white-space:nowrap}
-.haslink{display:inline-block;margin-left:6px;color:#777485;vertical-align:-1px}
-.go{position:absolute;top:7px;right:38px;display:flex;align-items:center;gap:3px;height:26px;padding:0 9px 0 11px;border-radius:9px;background:#fff;box-shadow:0 0 0 1px #d9d5f3,0 2px 8px #1c1a2e1a;color:var(--acc);font-size:12.5px;font-weight:650;text-decoration:none;white-space:nowrap;opacity:0;pointer-events:none}
+.at{flex:none;font-size:11.5px;line-height:24px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.haslink{display:inline-block;margin-left:6px;color:var(--faint);vertical-align:-1px}
+.go{position:absolute;top:7px;right:66px;display:flex;align-items:center;gap:3px;height:26px;padding:0 9px 0 11px;border-radius:9px;background:var(--card);box-shadow:0 0 0 1px var(--edge),0 2px 8px #1c1a2e1a;color:var(--acc);font-size:12.5px;font-weight:650;text-decoration:none;white-space:nowrap;opacity:0;pointer-events:none}
 .go i{display:grid}
 .todo:hover .go,.go:focus-visible{opacity:1;pointer-events:auto}
-.go:hover{background:var(--acc);color:#fff}
+.todo:hover .at{visibility:hidden}
+.cp{position:absolute;top:8px;right:36px;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;color:var(--sub);opacity:0;pointer-events:none}
+.todo:hover .cp,.cp:focus-visible{opacity:1;pointer-events:auto}
+.cp:hover{background:var(--accsoft);color:var(--acc)}
+.dragging .cp{opacity:0!important}
+
+.go:hover{background:var(--accbg);color:#fff}
 .dragging .go{opacity:0!important}
-@media(hover:none){.go{position:static;opacity:1;pointer-events:auto}}
+@media(hover:none){.cp{position:static;opacity:.6;pointer-events:auto}.go{position:static;opacity:1;pointer-events:auto}}
 .del{flex:none;margin-left:-6px;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;color:var(--sub);opacity:0}
 .todo:hover .del,.del:focus-visible{opacity:1}
-.del:hover{background:#fde3e6;color:var(--red)}
+.del:hover{background:var(--redsoft);color:var(--red)}
 .dragging .del{opacity:0!important}
 @media(hover:none){.del{opacity:.6}}
 .todo.drag{opacity:.4}
-.dragging .chip:not(.over){box-shadow:0 0 0 1.5px color-mix(in srgb,var(--c) 45%,#fff)}
-.tag{display:inline-block;min-width:62px;margin-right:9px;padding:0 7px;border-radius:6px;background:color-mix(in srgb,var(--c) 24%,#fff);color:color-mix(in srgb,var(--c) 50%,var(--ink));font-size:11.5px;font-weight:700;line-height:20px;text-align:center;letter-spacing:.02em;vertical-align:1.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dragging .chip:not(.over){box-shadow:0 0 0 1.5px color-mix(in srgb,var(--c) 45%,var(--card))}
+.tag{display:inline-block;min-width:62px;margin-right:9px;padding:0 7px;border-radius:6px;background:color-mix(in srgb,var(--c) var(--tagbg),var(--card));color:color-mix(in srgb,var(--c) 50%,var(--ink));font-size:11.5px;font-weight:700;line-height:20px;text-align:center;letter-spacing:.02em;vertical-align:1.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tag small{font-size:inherit;font-weight:500;margin-right:4px}
-@supports (color:oklch(from red l c h)){.tag{color:oklch(from var(--c) min(l,.43) c h)}}
-.done .tag{background:color-mix(in srgb,var(--c) 14%,#fff);color:color-mix(in srgb,var(--c) 40%,#4a485e)}
+@supports (color:oklch(from red l c h)){.tag{color:oklch(from var(--c) min(l,.43) c h)}[data-theme=dark] .tag{color:oklch(from var(--c) max(l,.84) min(c,.1) h)}}
+.done .tag,[data-theme=dark] .done .tag{background:color-mix(in srgb,var(--c) var(--tagbg2),var(--card));color:color-mix(in srgb,var(--c) 40%,var(--tagdone,#4a485e))}
 .draft,.line{display:flex;align-items:center;gap:12px;outline:0}
 .draft{padding:10px 4px 4px}
 .draft input{border:0;border-radius:0;padding:4px 0;background:none;box-shadow:none}
 .draft .ttl{border-bottom:2px solid var(--c)}
 .ttl{flex:1;min-width:0}
-.ticket{display:flex;align-items:center;flex:none;background:#eceaf6;border-radius:9px;padding:0 9px 0 3px;font-size:13px;font-weight:700;color:#4d4a68;font-variant-numeric:tabular-nums}
+.ticket{display:flex;align-items:center;flex:none;background:var(--field);border-radius:9px;padding:0 9px 0 3px;font-size:13px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .ticket:focus-within{box-shadow:0 0 0 2px var(--acc)}
 .pre{padding:2px 6px;margin-right:4px;border-radius:7px;line-height:22px}
-.pre:hover{background:#dcd8f0}
+.pre:hover{background:var(--hover)}
 .ticket .num{width:36px;padding:2px 0}
 .num::placeholder{font-weight:500}
 .cat.drag,.chip.drag{opacity:.4}
@@ -191,10 +208,17 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .chip.before{box-shadow:-2px 0 0 var(--acc);border-radius:0}
 .chip.after{box-shadow:2px 0 0 var(--acc);border-radius:0}
 .panel.over{box-shadow:0 0 0 2px var(--acc)}
-.help{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #cfcfd8;color:var(--sub);font-size:14px;font-weight:700;flex:none}
+.help{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--edge);color:var(--sub);font-size:14px;font-weight:700;flex:none}
 .help:hover{box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc)}
+.help{display:grid;place-items:center}
+#modes,#petmenu{position:fixed;inset:auto;margin:0;border:0;padding:6px;border-radius:14px;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 14px 34px -10px #0005}
+#modes button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 14px 8px 10px;border-radius:9px;font-size:14px;color:var(--sub);text-align:left}
+#modes button:hover{background:var(--soft)}
+#modes button[aria-pressed=true]{color:var(--acc);font-weight:650;background:var(--accsoft)}
+dialog.wide{width:min(880px,calc(100vw - 32px))}
 .guide{max-height:calc(100vh - 210px);overflow:auto;margin:0 -8px 12px;padding:0 8px}
-.guide section+section{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.guide section{break-inside:avoid;padding-bottom:20px}
+@media(min-width:760px){.guide{columns:2;column-gap:36px}}
 .guide h4{margin:0 0 6px;font-size:14px}
 .guide dl{margin:0;display:grid;gap:5px}
 .guide dl div{display:grid;grid-template-columns:132px 1fr;gap:12px;font-size:13.5px;line-height:1.5;word-break:keep-all}
@@ -214,8 +238,8 @@ ul{list-style:none;margin:6px 0 0;padding:0}
 .addcat{color:var(--sub);font-size:14px;font-weight:600;padding:4px 6px}
 .addcat:hover{color:var(--acc)}
 
-dialog{border:0;border-radius:26px;padding:28px;width:min(440px,calc(100vw - 32px));box-shadow:0 24px 70px #1d184a40;color:var(--ink)}
-dialog::backdrop{background:#25204d73}
+dialog{border:0;border-radius:26px;padding:28px;width:min(440px,calc(100vw - 32px));box-shadow:0 24px 70px #1d184a40;color:var(--ink);background:var(--card)}
+dialog::backdrop{background:var(--shade)}
 dialog h3{margin:0 0 18px;font-size:20px;letter-spacing:-.03em}
 dialog form{display:grid;gap:15px}
 dialog label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--sub)}
@@ -226,8 +250,35 @@ dialog p{margin:0;font-size:14px;color:var(--sub);word-break:keep-all}
 .acts{display:flex;gap:8px;margin-top:6px}.acts .gap{flex:1}
 input[type=color]{height:48px;padding:6px}
 .stack{display:grid;gap:8px}.stack>.btn{text-align:left;padding:13px 16px}
-#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:16px;padding:12px 20px;display:flex;gap:16px;font-size:14px;max-width:calc(100vw - 32px);box-shadow:0 12px 34px #1d184a40}
-#toast button{font-weight:700;color:#c9c3ff;white-space:nowrap}
+#zoo{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.pet{position:absolute;left:0;bottom:-3px;width:78px;height:78px;pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
+.pet.held{cursor:grabbing}
+.pet div{position:absolute;inset:0;transform-origin:50% 92%}
+.pet svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.pet.idle div,.pet.sleep div{animation:breathe 2.6s ease-in-out infinite}
+@keyframes breathe{50%{scale:1.015 .975}}
+.bub{animation:bub 2.6s ease-in-out infinite}
+@keyframes bub{0%,100%{scale:.45}50%{scale:1.15}}
+[data-theme=dark] .pet{filter:brightness(.94)}
+[data-theme=dark] :is(.pet.tux,#petmenu [data-k=pet-tux] svg){filter:drop-shadow(0 0 .8px #b9b4cc) drop-shadow(0 0 .8px #b9b4cc)}
+@media(prefers-reduced-motion:reduce){.pet div,.bub{animation:none!important}}
+#petmenu .who{display:flex;align-items:center;gap:8px;width:100%;padding:3px 12px 3px 6px;border-radius:9px;font-size:14px;color:var(--sub)}
+#petmenu .who svg{width:42px;height:42px;display:block}
+#petmenu .who[aria-checked=false] svg{filter:grayscale(1);opacity:.45}
+#petmenu .who[aria-checked=true]{color:var(--ink);font-weight:600}
+#petmenu .who::after{content:"";width:16px;height:16px;margin-left:auto;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--edge)}
+#petmenu .who[aria-checked=true]::after{background:var(--accbg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.300l2.700 2.700L12 5.500' fill='none' stroke='%23fff' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");box-shadow:none}
+#petmenu .who:hover{background:var(--soft)}
+#petmenu .onoff{display:flex;align-items:center;justify-content:space-between;gap:24px;width:100%;padding:8px 12px;border-radius:9px;font-size:14px;font-weight:650}
+#petmenu .onoff:hover{background:var(--soft)}
+#petmenu .onoff i{position:relative;width:34px;height:20px;border-radius:10px;background:var(--edge);transition:background .15s}
+#petmenu .onoff i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:translate .15s}
+#petmenu .onoff[aria-checked=true] i{background:var(--accbg)}
+#petmenu .onoff[aria-checked=true] i::after{translate:14px 0}
+#petmenu.off .who{opacity:.5}
+.help.on{color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+#toast{z-index:6;position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--card);border-radius:16px;padding:12px 20px;display:flex;gap:16px;font-size:14px;max-width:calc(100vw - 32px);box-shadow:0 12px 34px #1d184a40}
+#toast button{font-weight:700;color:var(--toastlink);white-space:nowrap}
 @media(max-width:860px){#app{grid-template-columns:minmax(0,1fr);padding:16px 14px 80px}aside.stick{position:static}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -238,6 +289,10 @@ input[type=color]{height:48px;padding:6px}
 <dialog id="dlg"></dialog>
 <dialog id="memo" aria-label="메모"></dialog>
 <div id="fan" popover role="group"></div>
+<div id="modes" popover role="group" aria-label="화면 모드"></div>
+<div id="petmenu" popover role="group" aria-label="시메지"></div>
+<div id="zoo" aria-hidden="true"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="doodle" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="1" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div id="toast" role="status" hidden></div>
 
 <script>
@@ -430,6 +485,7 @@ function showLock() {
   if ($('dlg').open) $('dlg').close();
   if (fanFor) $('fan').hidePopover();
   $('toast').hidden = true;
+  syncZoo();
   $('app').hidden = true; $('side').replaceChildren(); clearTimeout(noteTimer); noteTimer = null; $('note').value = ''; $('list').replaceChildren();
   const first = !localStorage.getItem(STORE);
   const pw = h('input', { type: 'password', 'aria-label': '비밀번호', placeholder: '비밀번호', autocomplete: first ? 'new-password' : 'current-password' });
@@ -467,6 +523,7 @@ function showLock() {
   $('lock').replaceChildren(form); $('lock').hidden = false; pw.focus();
 }
 function showApp() {
+  queueMicrotask(syncZoo);
   $('lock').hidden = true; $('lock').replaceChildren(); $('app').hidden = false;
   sel = today(); view = sel.slice(0, 7); render();
 }
@@ -479,7 +536,7 @@ const catsOf = items => S.cats.filter(c => items.some(t => t.cat === c.id));
 function mark(items) {
   const left = items.filter(t => !t.done).length, cs = catsOf(items).slice(0, 4);
   return h('span', { class: 'mark' },
-    h('span', { class: 'fill n' + cs.length }, cs.map(c => h('i', { style: `background:color-mix(in srgb,${safeColor(c.color)} 48%,#fff)` }))),
+    h('span', { class: 'fill n' + cs.length }, cs.map(c => h('i', { style: `background:color-mix(in srgb,${safeColor(c.color)} var(--mk),var(--card))` }))),
     items.length > 0 && (left ? h('em', {}, String(left)) : h('em', { html: ico(CHECK, 13) })));
 }
 const photo = () => typeof S.photo === 'string' && S.photo.startsWith('data:image/') ? S.photo : null;
@@ -576,6 +633,8 @@ function renderList() {
       h('div', { class: 'what' }, h('h2', {}, `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`),
         h('small', {}, !items.length ? '아직 할 일이 없어요' : done === items.length ? `${done}개 모두 끝냈어요` : `${items.length}개 중 ${done}개 완료`)),
       past.length > 0 && h('button', { class: 'btn', onclick: () => change(() => past.forEach(t => t.date = now), `${past.length}개를 오늘로 옮겼습니다.`) }, `지난 미완료 ${past.length}개 가져오기`),
+      h('button', { class: petSet.on ? 'help on' : 'help', 'data-k': 'pet', popovertarget: 'petmenu', title: '시메지', 'aria-label': '시메지 설정', html: ico(PAW, 15) }),
+      h('button', { class: 'help', 'data-k': 'mode', popovertarget: 'modes', title: '화면 모드', 'aria-label': `화면 모드: ${MODES[theme()][0]}`, html: ico(MODES[theme()][1], 15) }),
       h('button', { class: 'help', 'data-k': 'help', 'aria-label': '사용법 보기', onclick: helpDialog }, '?')),
     panelView(sel, items),
     h('h2', { class: 'fixedhead' }, '고정 할 일'),
@@ -622,6 +681,18 @@ function catView(c, items, date) {
       !folded && h('ul', {}, items.map(todoView)), draft && draft.cat === c.id && draft.date === date && draftView()] : [name, plus]);
   return box;
 }
+// 다른 곳에 붙여넣을 때의 모양: [TA-1234] 할 일
+const copyText = t => `${t.ticket ? `[${t.ticket}] ` : ''}${t.title}`.trim();
+async function copyTodo(t) {
+  try { await navigator.clipboard.writeText(copyText(t)); toast('복사했습니다.'); } catch { toast('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.'); }
+}
+// 수정 중 제목 전체를 선택해 Ctrl+C로 복사할 때도 같은 모양으로
+document.addEventListener('copy', e => {
+  const el = document.activeElement;
+  if (!edit || !el || !el.matches('.edit .ttl') || !el.value || el.selectionStart !== 0 || el.selectionEnd !== el.value.length) return;
+  const ticket = ticketOf(edit); if (!ticket) return;
+  e.clipboardData.setData('text/plain', copyText({ ticket, title: el.value })); e.preventDefault();
+});
 // 생성일시. 이 기능이 생기기 전에 만든 할 일은 기록이 없어 표시하지 않음
 function madeAt(t) {
   const d = new Date(t.at); if (!t.at || isNaN(d)) return null;
@@ -634,15 +705,16 @@ function todoView(t) {
     // 우클릭: 긴급 표시/해제
     oncontextmenu: e => { if (editing || e.target.closest('a')) return; e.preventDefault(); change(() => t.urgent = !t.urgent); },
     draggable: editing ? null : 'true',
-    ondragstart: e => { dragId = t.id; dragFrom = t.date; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', `${t.ticket} ${t.title}`.trim()); setTimeout(() => { li.classList.add('drag'); $('list').classList.add('dragging'); }); },
+    ondragstart: e => { dragId = t.id; dragFrom = t.date; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', copyText(t)); setTimeout(() => { li.classList.add('drag'); $('list').classList.add('dragging'); }); },
     ondragend: () => { dragId = null; $('list').classList.remove('dragging'); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); render(); },
     ondragover: e => { if (dragId && dragId !== t.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; li.classList.add('over'); } },
     ondragleave: () => li.classList.remove('over'),
     ondrop: e => { if (!dragId) return; e.preventDefault(); e.stopPropagation(); drop(t.cat, t.id, t.date); } },
-    h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': `${t.urgent ? '긴급 ' : ''}${t.ticket} ${t.title}`.trim(), html: ico(CHECK, 14), onclick: () => change(() => t.done = !t.done) }),
+    h('button', { class: 'check', role: 'checkbox', 'data-k': 'x' + t.id, 'aria-checked': String(t.done), 'aria-label': `${t.urgent ? '긴급 ' : ''}${t.ticket} ${t.title}`.trim(), html: ico(CHECK, 14), onclick: () => { change(() => t.done = !t.done); if (t.done) cheer(); } }),
     // Firefox는 <button> 안에서 드래그가 시작되지 않아 div 사용
     editing ? editView(t) : h('div', { class: 'text', role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEdit(t); } }, 'data-k': 't' + t.id, onclick: e => openEdit(t, !!e.target.closest('.m')) }, t.ticket && h('span', { class: 'tag' }, h('small', {}, t.ticket.slice(0, 2)), t.ticket.slice(3)), h('span', { class: 't' }, t.title), url && h('span', { class: 'haslink', role: 'img', 'aria-label': '링크 있음', html: ico('M6.500 9.500l3-3M7.500 4.500l1.200-1.200a2.830 2.830 0 0 1 4 4L11.500 8.500M8.500 11.500l-1.200 1.200a2.830 2.830 0 0 1-4-4L4.500 7.500', 12) }), t.memo && h('span', { class: 'm' }, t.memo)),
     !editing && madeAt(t),
+    !editing && h('button', { class: 'cp', title: '복사', 'aria-label': `${t.ticket} ${t.title} 복사`.trim(), html: ico('M6 5.500h6.500a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6.500a1 1 0 0 1 1-1zM3 10.500a1 1 0 0 1-.500-.900V3.500a1 1 0 0 1 1-1h6a1 1 0 0 1 .900.500', 14).replace('stroke-width="2.2"', 'stroke-width="1.6"'), onclick: () => copyTodo(t) }),
     url && h('a', { class: 'go', href: url, target: '_blank', rel: 'noopener noreferrer', draggable: 'false', 'aria-label': `${t.ticket} ${t.title} 링크로 이동`.trim() }, '링크로 이동', h('i', { html: ico('M5 11l6-6M6 5h5v5', 13) })),
     h('button', { class: 'del', title: '삭제', 'aria-label': `${t.ticket} ${t.title} 삭제`.trim(), html: ico('M4 4l8 8M12 4l-8 8', 14), onclick: () => { if (editing) edit = null; change(() => S.todos = S.todos.filter(x => x.id !== t.id), '할 일을 삭제했습니다.'); } }));
   return li;
@@ -754,7 +826,7 @@ const PIN_H = 58, ROW = 65, BOARD_MIN = 12 + ROW * 5 - (ROW - PIN_H) + 12;
 // 링크: 웃는 얼굴의 브라우저 창 아이콘. 색은 링크마다 돌아가며 바뀜
 const LINK_ICON = '<svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.500" y="4.500" width="27" height="23.500" rx="7.500" fill="var(--i)"/><path d="M10 4.500h12a7.500 7.500 0 0 1 7.500 7.500H2.500A7.500 7.500 0 0 1 10 4.500z" fill="var(--b)"/><g fill="#fff"><circle cx="9" cy="8.400" r="1.150"/><circle cx="12.600" cy="8.400" r="1.150"/></g><g fill="#25233a"><circle cx="12" cy="17.8" r="1.45"/><circle cx="20" cy="17.8" r="1.45"/></g><path d="M14.200 19.7q1.800 1.700 3.600 0" fill="none" stroke="#25233a" stroke-width="1.300" stroke-linecap="round"/><g fill="#ff8fab" fill-opacity=".6"><ellipse cx="9" cy="20.400000000000002" rx="1.700" ry="1.100"/><ellipse cx="23" cy="20.400000000000002" rx="1.700" ry="1.100"/></g></svg>';
 // 링크 묶음: 창 두 개를 겹친 아이콘
-const STACK_ICON = '<svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><rect x="8.500" y="1.500" width="22" height="19" rx="6" fill="var(--b)" fill-opacity=".5"/><g transform="translate(-.5 5) scale(.84)"><rect stroke="#fafafb" stroke-width="2.400" paint-order="stroke" x="2.500" y="4.500" width="27" height="23.500" rx="7.500" fill="var(--i)"/><path d="M10 4.500h12a7.500 7.500 0 0 1 7.500 7.500H2.500A7.500 7.500 0 0 1 10 4.500z" fill="var(--b)"/><g fill="#fff"><circle cx="9" cy="8.400" r="1.150"/><circle cx="12.600" cy="8.400" r="1.150"/></g><g fill="#25233a"><circle cx="12" cy="17.8" r="1.45"/><circle cx="20" cy="17.8" r="1.45"/></g><path d="M14.200 19.7q1.800 1.700 3.600 0" fill="none" stroke="#25233a" stroke-width="1.300" stroke-linecap="round"/><g fill="#ff8fab" fill-opacity=".6"><ellipse cx="9" cy="20.400000000000002" rx="1.700" ry="1.100"/><ellipse cx="23" cy="20.400000000000002" rx="1.700" ry="1.100"/></g></g></svg>';
+const STACK_ICON = '<svg width="36" height="36" viewBox="0 0 32 32" aria-hidden="true"><rect x="8.500" y="1.500" width="22" height="19" rx="6" fill="var(--b)" fill-opacity=".5"/><g transform="translate(-.5 5) scale(.84)"><rect stroke="var(--board)" stroke-width="2.400" paint-order="stroke" x="2.500" y="4.500" width="27" height="23.500" rx="7.500" fill="var(--i)"/><path d="M10 4.500h12a7.500 7.500 0 0 1 7.500 7.500H2.500A7.500 7.500 0 0 1 10 4.500z" fill="var(--b)"/><g fill="#fff"><circle cx="9" cy="8.400" r="1.150"/><circle cx="12.600" cy="8.400" r="1.150"/></g><g fill="#25233a"><circle cx="12" cy="17.8" r="1.45"/><circle cx="20" cy="17.8" r="1.45"/></g><path d="M14.200 19.7q1.800 1.700 3.600 0" fill="none" stroke="#25233a" stroke-width="1.300" stroke-linecap="round"/><g fill="#ff8fab" fill-opacity=".6"><ellipse cx="9" cy="20.400000000000002" rx="1.700" ry="1.100"/><ellipse cx="23" cy="20.400000000000002" rx="1.700" ry="1.100"/></g></g></svg>';
 const linksOf = p => Array.isArray(p.links) && p.links.length > 1 ? p.links : null;
 // http, https 주소만 허용. 앞을 생략하면 붙여줌. 잘못된 주소면 null
 function cleanUrl(v) {
@@ -899,7 +971,7 @@ $('note').addEventListener('blur', flushNote);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushNote(); });
 
 /* ---------- 대화상자 ---------- */
-function dialog(title, ...body) { const d = $('dlg'); d.replaceChildren(h('h3', {}, title), ...body); if (!d.open) d.showModal(); }
+function dialog(title, ...body) { const d = $('dlg'); d.classList.remove('wide'); d.replaceChildren(h('h3', {}, title), ...body); if (!d.open) d.showModal(); }
 const close = () => $('dlg').close();
 $('dlg').addEventListener('mousedown', e => { if (e.target === $('dlg') && (e.offsetX < 0 || e.offsetY < 0 || e.offsetX > $('dlg').offsetWidth || e.offsetY > $('dlg').offsetHeight)) close(); });
 const cancelBtn = () => h('button', { type: 'button', class: 'btn', onclick: close }, '취소');
@@ -920,16 +992,211 @@ function catDialog(c) {
       change(() => { S.cats.splice(i, 1); S.todos = S.todos.filter(t => t.cat !== c.id); }, '카테고리를 삭제했습니다.');
     } }, '삭제'), h('span', { class: 'gap' }), cancelBtn(), h('button', { class: 'btn main' }, '저장'))));
 }
+/* 화면 모드. 이 설정만 암호화하지 않고 따로 저장해 잠금 화면에도 적용 */
+const THEME = 'todo.theme.v1';
+const MODES = {
+  light: ['라이트', 'M8 5.200a2.800 2.800 0 1 0 0 5.600a2.800 2.800 0 1 0 0-5.600M8 1.200v1.300M8 13.500v1.300M1.200 8h1.300M13.500 8h1.300M3.200 3.200l.900.900M11.900 11.900l.900.900M3.200 12.800l.900-.900M11.900 4.100l.900-.900'],
+  dark: ['다크', 'M13.300 9.600A5.800 5.800 0 0 1 6.400 2.700a5.800 5.800 0 1 0 6.900 6.900z'],
+  warm: ['블루라이트 차단', 'M1.500 8s2.400-4.300 6.500-4.300S14.500 8 14.500 8s-2.400 4.300-6.500 4.300S1.500 8 1.500 8zM8 6.300a1.700 1.700 0 1 0 0 3.400a1.700 1.700 0 1 0 0-3.400']
+};
+function theme() { const v = document.documentElement.dataset.theme; return Object.hasOwn(MODES, v) ? v : 'light'; }
+function setTheme(v) { document.documentElement.dataset.theme = Object.hasOwn(MODES, v) ? v : 'light'; if (S) render(); }
+function underButton(box, k) {
+  const a = document.querySelector(`[data-k=${k}]`).getBoundingClientRect();
+  box.style.top = a.bottom + 8 + 'px'; box.style.left = Math.max(8, Math.min(a.right, innerWidth - 8) - box.offsetWidth) + 'px';
+}
+$('modes').addEventListener('toggle', e => {
+  if (e.newState !== 'open') return;
+  const box = $('modes');
+  box.replaceChildren(...Object.entries(MODES).map(([k, [name, d]]) => h('button', { 'aria-pressed': String(k === theme()), onclick: () => {
+    try { localStorage.setItem(THEME, k); } catch {}
+    box.hidePopover(); setTheme(k);
+  } }, h('i', { html: ico(d, 16), style: 'display:grid' }), name)));
+  underButton(box, 'mode');
+});
+addEventListener('storage', e => { if (e.key === THEME) setTheme(e.newValue); });
+
+/* ---------- 시메지: 화면 아래를 돌아다니는 동물 ---------- */
+const PAW = 'M8 8.300c-1.900 0-3.600 1.900-3.600 3.400 0 1.200 1 1.700 1.900 1.500.700-.100 1.100-.300 1.700-.300s1 .200 1.700.300c.900.200 1.900-.300 1.900-1.500 0-1.500-1.700-3.400-3.600-3.400zM3.200 6.300v.900M6.200 3.300v1M9.800 3.300v1M12.800 6.300v.900';
+const POSE = ['idle', 'walk', 'step', 'sleep', 'happy', 'grab', 'flop'];
+const oval = (x, y, rx, ry, fill, rot = 0) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}"${rot ? ` transform="rotate(${rot} ${x} ${y})"` : ''}/>`;
+// 손으로 슥슥 그린 낙서 느낌: 굵은 테두리, 감자 같은 몸, 멀찍이 떨어진 점 눈
+const PEN = '#2a2632';
+const pen = (d, c = PEN, w = 2.8) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const blob = (d, fill) => `<path d="${d}" fill="${fill}"/>`;
+// 여러 도형을 한 덩어리로 합쳐 바깥에만 테두리를 두름
+const inked = shapes => `<g stroke="${PEN}" stroke-width="5.6" stroke-linejoin="round">${shapes}</g>${shapes}`;
+const rope = (d, c, w) => pen(d, PEN, w + 5.6) + pen(d, c, w);
+// 양쪽 팔다리: 동작마다 [왼쪽 x, y, 각도, 오른쪽 x, y, 각도]
+const LEGS = { walk: [45, 103, 20, 73, 107, 0], step: [47, 107, 0, 75, 103, -20], grab: [48, 112, 0, 72, 112, 0], happy: [45, 106, 18, 75, 106, -18] }, ARMS = { happy: [19, 62, -38, 101, 62, 38], grab: [27, 90, 8, 93, 90, -8], walk: [27, 80, 34, 94, 82, -14], step: [26, 82, 14, 93, 80, -34], flop: [18, 74, -60, 102, 74, 60] };
+const limb = (a, rx, ry, c) => oval(a[0], a[1], rx, ry, c, a[2]) + oval(a[3], a[4], rx, ry, c, a[5]);
+const POTATO = 'M25 74q-3-46 35-46t35 46q3 33-35 33T25 74z';
+function petFace(m, y, gap, kind) {
+  const l = 60 - gap, r = 60 + gap, dark = kind === 'tux', lid = dark ? '#dfe89b' : PEN;
+  const eyes = m === 'happy' ? pen(`M${l - 4.5} ${y + 1.5}q4.500-5.500 9 0M${r - 4.5} ${y + 1.5}q4.500-5.500 9 0`, lid) : m === 'sleep' ? pen(`M${l - 4.5} ${y}q4.500 2.500 9 0M${r - 4.5} ${y}q4.500 2.500 9 0`, lid)
+    : dark ? [l, r].map(x => oval(x, y, 5.6, 5.8, '#d3e07f') + oval(x, y + .2, 3.9, 4.4, '#17141d')).join('') : oval(l, y, 2.9, 3.4, PEN) + oval(r, y, 2.9, 3.4, PEN);
+  const blush = [l - 7, r + 1].map(x => pen(`M${x} ${y + 12}l2-4M${x + 3.6} ${y + 12}l2-4`, dark ? '#d98a9c' : '#ff94a8', 1.8)).join('');
+  const my = y + 6, wide = `<path d="M54.500 ${my + 1}h11q0 8.500-5.500 8.500t-5.500-8.500z" fill="#d5647a" stroke="${PEN}" stroke-width="2.200" stroke-linejoin="round"/>`;
+  let mouth;
+  if (kind === 'duck') mouth = (m === 'happy' ? `<path d="M53 ${my + 1}h14q-1 9-7 9t-7-9z" fill="#c95a35" stroke="${PEN}" stroke-width="2.200"/>` : '') + `<path d="M50.500 ${my}q1-4.500 9.500-4.500t9.500 4.500q-1 4-9.500 4t-9.500-4z" fill="#ffa552" stroke="${PEN}" stroke-width="2.400" stroke-linejoin="round"/>`;
+  else if (dark) mouth = m === 'happy' ? wide : m === 'grab' || m === 'flop' ? pen(`M57 ${my + 5}h6`, '#8d8798', 2) : pen(`M55.500 ${my + 4}q2.200 2.800 4.500 0`, '#5b5566', 2) + pen(`M60 ${my + 4}q2.300 2.800 4.500 0`, '#a9a2b5', 2);
+  else mouth = m === 'happy' ? wide : m === 'grab' || m === 'flop' ? pen(`M57 ${my + 2.5}h6`, PEN, 2.2) : kind === 'cat' ? pen(`M55.600 ${my}q2.200 3 4.400 0q2.200 3 4.400 0`, PEN, 2.2) : pen(`M57.500 ${my + 1}q2.500 2 5 0`, PEN, 2.2);
+  const extra = m === 'sleep' ? `<g class="bub" style="transform-origin:63px ${my}px"><circle cx="69" cy="${my + 1}" r="6" fill="#dff3fc" stroke="${PEN}" stroke-width="1.800"/></g>` : m === 'grab' ? `<path d="M${r + 8} ${y - 14}q-4.500 7 0 8.500 4.500-1.500 0-8.500z" fill="#bfe6f8" stroke="${PEN}" stroke-width="1.600"/>` : '';
+  return blush + eyes + mouth + extra;
+}
+const ANIMALS = {
+  // 이마의 가는 흰 줄, 반반 주둥이, 연두색 눈, 흰 턱받이와 배의 점, 흰 양말, 끝이 갈라진 귀
+  tux: ['봉지', m => {
+    const K = '#4b4654', W = '#fffdf7', dy = m === 'sleep' ? 4 : 0;
+    const tail = { happy: 'M88 96q19-2 15-22', sleep: 'M90 98q14 5 18-2', grab: 'M86 98q9 6 8 16', flop: 'M88 94q16 0 18 12' }[m] || (m === 'step' ? 'M89 96q19 0 18-15' : 'M89 97q18 1 19-12');
+    const arms = ARMS[m], legs = LEGS[m] || [46, 107, 0, 74, 107, 0], tip = arms;
+    return rope(tail, K, 7) + inked(limb(legs, 9, 6.2, W)) + (arms ? inked(limb(arms, 6.5, 10.5, K)) + [0, 3].map(o => `<g transform="rotate(${tip[o + 2]} ${tip[o]} ${tip[o + 1]})">${oval(tip[o], tip[o + 1] + (m === 'happy' || m === 'flop' ? -6 : 6), 5.6, 4.6, W)}</g>`).join('') : '')
+      + inked(blob('M29 50L27 25l4.200 2.400L32 17q11 5 19 16zM91 50q4-17 2-30-1-4-5-2-11 6-19 15z', K) + blob(POTATO, K)) + blob('M34 38l-.600-11q5 3 9 7.500zM86 38q1.500-7 1-12-5 3-9.500 8.500z', '#a3828e')
+      + blob('M37 81q23 9 46 0-3 8-13 10l-10 7-10-7q-10-2-13-10z', W) + oval(61, 102, 3.6, 3.6, W) + `<g transform="translate(0 ${dy})">` + blob('M59.500 34q2.500 11 3.200 18 .600 6-1 10l-1.700 11q-13 3.500-15.500-4-1-6.500 8.500-10.500 4-2 4.700-8 .400-8 1.800-16.500z', W) + blob('M56.500 60q3.500-2 7 0-1 3.800-3.500 4.200-2.500-.400-3.500-4.200z', '#f5a4b0') + blob('M60 59q1.900 0 3.500 1-1 3.800-3.500 4.200z', '#1f1b26')
+      + pen('M36 63l-15-2M36 67l-14 3M84 63l15-2M84 67l14 3', '#bdb6c8', 1.5) + petFace(m, 53, 19, 'tux') + '</g>';
+  }],
+  cat: ['상자냥', m => {
+    const F = '#ffe3bf', B = '#dcae78', dy = m === 'sleep' ? 8 : m === 'happy' ? -3 : 0;
+    const paws = limb(m === 'happy' ? [20, 60, -34, 100, 60, 34] : [44, 75, 0, 76, 75, 0], m === 'happy' ? 6 : 7, m === 'happy' ? 8 : 5, F), tail = { happy: 'M86 94q17-2 15-20', sleep: 'M86 99q14 5 19-3', grab: 'M82 98q6 7 4 16' }[m] || 'M86 95q18 0 17-14';
+    return rope(tail, F, 6.5) + (m === 'sleep' ? '' : inked(limb(LEGS[m] || [47, 107, 0, 73, 107, 0], 8, 5.4, F))) + (m === 'happy' ? inked(paws) : '') + inked(blob('M33 76l-11 8 11 4zM87 76l11 8-11 4z', '#c08f5a'))
+      + `<g transform="translate(0 ${dy})">` + inked(blob('M29 46q-2-20 3-22 5-1 17 10zM91 46q2-20-3-22-5-1-17 10z', F) + blob('M22 54q0-26 38-26t38 26q0 25-38 25T22 54z', F)) + pen('M60 31v6M52 32l1 5M68 32l-1 5', '#eeb06f', 3.2) + petFace(m, 54, 19, 'cat') + '</g>'
+      + inked(`<rect x="33" y="76" width="54" height="29" rx="4" fill="${B}"/>`) + '<path d="M55 76h10v29h-10z" fill="#f6e2c0"/>' + pen('M55 77v27M65 77v27', '#b98a56', 1.6) + (m === 'happy' ? '' : inked(paws));
+  }],
+  duck: ['삐약이', m => {
+    const Y = '#ffe897';
+    return inked(limb(LEGS[m] || [47, 107, 0, 73, 107, 0], 8, 4.8, '#ffa552')) + inked(limb(ARMS[m] || [25, 82, 16, 95, 82, -16], 6.5, 10, '#ffdb70')) + pen('M59 28q-6-5-1-10t-2-8M63 27q3-5 8-4', PEN, 3)
+      + inked(blob(POTATO, Y)) + `<g transform="translate(0 ${m === 'sleep' ? 4 : 0})">${petFace(m, 57, 20, 'duck')}</g>`;
+  }],
+  bunny: ['토끼', m => {
+    const L = '#e0d8fb', [a, b] = { happy: [-10, 10], walk: [-14, 56], step: [-4, 74], sleep: [-70, 70], grab: [-5, 9], flop: [-54, 64] }[m] || [-8, 66], arms = ARMS[m] || [47, 92, 18, 73, 92, -18], front = !(m === 'happy' || m === 'grab' || m === 'flop' || m === 'walk' || m === 'step');
+    const ear = (x, rot, c, w, y0, y1) => `<rect x="${x - w / 2}" y="${y0}" width="${w}" height="${y1 - y0}" rx="${w / 2}" fill="${c}" transform="rotate(${rot} ${x} 50)"/>`;
+    return inked(limb(LEGS[m] || [46, 107, 0, 74, 107, 0], 8.5, 5.4, L)) + (front ? '' : inked(limb(arms, 6, 9.5, L))) + inked(ear(45, a, L, 17, 10, 56) + ear(75, b, L, 17, 10, 56) + blob('M26 78q-2-37 34-37t34 37q2 29-34 29T26 78z', L)) + ear(45, a, '#ffc4d2', 6, 17, 36) + ear(75, b, '#ffc4d2', 6, 17, 36)
+      + (front ? inked(limb(arms, 5, 6.5, L)) : '') + `<g transform="translate(0 ${m === 'sleep' ? 3 : 0})">${petFace(m, 66, 18, 'bunny')}</g>`;
+  }]
+};
+// 집으면 떡처럼 늘어나고, 넘어지면 납작하게 퍼짐
+const petBend = (kind, m) => m === 'grab' ? 'translate(60 30) scale(.93 1.12) translate(-60 -30)' : m === 'flop' ? (kind === 'tux' ? 'translate(0 2) rotate(172 60 60)' : kind === 'cat' ? 'translate(2 7) rotate(-92 60 68)' : 'translate(60 109) scale(1.2 .58) translate(-60 -109)') : `rotate(${{ walk: -5, step: 5 }[m] || 0} 60 104)`;
+const petSvg = (kind, m) => `<svg viewBox="-6 -14 132 132" data-pose="${m}">` + (m === 'grab' || m === 'happy' ? '' : `<g opacity=".12">${oval(60, 111, 31, 3.6, '#25204d')}</g>`)
+  + `<g filter="url(#doodle)"><g transform="${petBend(kind, m)}">${ANIMALS[kind][1](m)}</g></g>`
+  + (m === 'sleep' ? '<g fill="#8f88b8" font-weight="800"><text x="96" y="30" font-size="13">z</text><text x="106" y="17" font-size="17">z</text></g>' : m === 'happy' ? '<path d="M12 30l-5-5M108 30l5-5M8 44H2M112 44h6" stroke="#f2b84b" stroke-width="3" stroke-linecap="round"/>' : '') + '</svg>';
+
+const PETS = 'todo.pets.v1', PET_W = 78, still = matchMedia('(prefers-reduced-motion: reduce)');
+function readPets(text) {
+  try { const v = JSON.parse(text); if (v) return { on: v.on !== false, who: Object.keys(ANIMALS).filter(k => v.who.includes(k)) }; } catch {}
+  return { on: true, who: Object.keys(ANIMALS) };
+}
+let petSet = readPets(localStorage.getItem(PETS)), pets = [], petLast = 0, petTimer = null, lastKey = 0;
+addEventListener('keydown', () => lastKey = performance.now(), true);
+const rand = (a, b) => a + Math.random() * (b - a);
+// 입력 중이거나 창이 열려 있으면 얌전히 있음
+const petCalm = () => still.matches || performance.now() - lastKey < 4000 || $('dlg').open || $('memo').open;
+function petState(p, state, sec) { p.state = state; p.t = sec; p.el.className = `pet ${p.kind} ${state === 'grab' ? 'held' : state}`; if (state !== 'walk') petPose(p, state === 'fall' ? 'grab' : state); }
+function petPose(p, pose) { if (p.pose === pose) return; p.pose = pose; for (const v of p.el.firstChild.children) v.toggleAttribute('hidden', v.dataset.pose !== pose); }
+function petDraw(p) {
+  p.x = Math.max(0, Math.min(p.x, innerWidth - PET_W));
+  p.el.style.transform = `translate(${p.x.toFixed(1)}px,${(-p.y).toFixed(1)}px)`;
+  p.el.firstChild.style.transform = p.dir > 0 && p.kind !== 'tux' && (p.state === 'walk' || p.state === 'idle' || p.state === 'flop') ? 'scaleX(-1)' : ''; // 그림은 왼쪽을 향해 걷는 모양
+}
+function jump(p, hops) { p.hops = hops; p.vx = 0; petState(p, 'happy', 1.4); p.vy = still.matches ? 0 : rand(330, 420); }
+function cheer() { pets.forEach((p, i) => { if (p.state !== 'grab' && p.state !== 'fall') setTimeout(() => { if (pets.includes(p) && p.state !== 'grab') jump(p, 3); }, i * 90); }); wakeZoo(); }
+function petStep(p, dt) {
+  if (p.state === 'grab') return;
+  p.t -= dt; dt = Math.min(dt, .04);
+  if (p.state === 'fall' || p.state === 'happy') {
+    p.vy -= 1700 * dt; p.y += p.vy * dt; p.x += p.vx * dt;
+    if (p.x <= 0 || p.x >= innerWidth - PET_W) p.vx *= -.5;
+    if (p.y > 0) return;
+    p.y = 0;
+    if (p.state === 'happy') { if (--p.hops > 0 && !still.matches) p.vy = rand(260, 360); else if (p.t <= 0 || !still.matches) petState(p, 'idle', rand(1, 2.5)); }
+    else if (p.vy < -520) { p.vy *= -.3; p.vx *= .6; p.hard = true; }
+    else petState(p, p.hard ? 'flop' : 'idle', rand(1, 1.9));
+    return;
+  }
+  if (p.state === 'walk') {
+    if (petCalm()) return petState(p, 'idle', 1.5);
+    p.x += p.dir * p.speed * dt; p.phase += dt * p.speed / 7; petPose(p, Math.floor(p.phase) % 2 ? 'step' : 'walk');
+    if (Math.random() < dt * (p.kind === 'tux' ? .09 : .045)) return petState(p, 'flop', rand(1.4, 2.4)); // 가끔 혼자 넘어짐
+    if (p.x <= 0) p.dir = 1; if (p.x >= innerWidth - PET_W) p.dir = -1;
+  }
+  if (p.t > 0) return;
+  if (p.state !== 'idle') return petState(p, 'idle', rand(1.5, 4));
+  const n = Math.random();
+  if (n < .28) return petState(p, 'sleep', rand(9, 20));
+  if (n < .45 || petCalm()) return petState(p, 'idle', rand(2, 5));
+  p.dir = Math.random() < .5 ? -1 : 1; p.speed = rand(20, 34); petState(p, 'walk', rand(3, 8));
+}
+// 움직이는 동물이 없으면 천천히 확인해서 부담을 줄임
+function zooTick(now) {
+  petTimer = null; if (!pets.length) return;
+  const dt = Math.max(0, Math.min((now - petLast) / 1000, .3)); petLast = now;
+  for (const p of pets) { petStep(p, dt); petDraw(p); }
+  if (pets.some(p => p.state !== 'idle' && p.state !== 'sleep')) petTimer = requestAnimationFrame(zooTick);
+  else petTimer = -setTimeout(() => { petTimer = requestAnimationFrame(zooTick); }, 150);
+}
+function stopZoo() { if (petTimer < 0) clearTimeout(-petTimer); else if (petTimer) cancelAnimationFrame(petTimer); petTimer = null; }
+function wakeZoo() { stopZoo(); if (pets.length) { petLast = performance.now(); petTimer = requestAnimationFrame(zooTick); } }
+function makePet(kind) {
+  const el = h('div', { html: `<div>${POSE.map(m => petSvg(kind, m)).join('')}</div>` });
+  const p = { kind, el, x: rand(0, innerWidth - PET_W), y: 0, vx: 0, vy: 0, dir: Math.random() < .5 ? -1 : 1, phase: 0, speed: 26, hops: 0 };
+  petState(p, 'idle', rand(.5, 3)); petDraw(p);
+  el.addEventListener('mousedown', e => e.preventDefault()); // 쓰던 입력칸의 포커스를 뺏지 않음
+  el.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    const sx = e.clientX, sy = e.clientY, ox = sx - p.x, oy = innerHeight - sy - p.y; let moved = false, trail = [];
+    el.setPointerCapture(e.pointerId);
+    const move = ev => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+      if (!moved) { moved = true; petState(p, 'grab', 0); }
+      p.x = ev.clientX - ox; p.y = Math.max(0, Math.min(innerHeight - PET_W, innerHeight - ev.clientY - oy)); petDraw(p);
+      trail.push([ev.timeStamp, ev.clientX, ev.clientY]); if (trail.length > 5) trail.shift();
+    };
+    const end = ev => {
+      for (const t of ['pointermove', 'pointerup', 'pointercancel']) el.removeEventListener(t, t === 'pointermove' ? move : end);
+      if (!moved) { if (ev.type === 'pointerup') { jump(p, 1); wakeZoo(); } return; }
+      const a = trail[0], b = trail.at(-1), dt = (b[0] - a[0]) / 1000, fresh = dt > 0 && ev.timeStamp - b[0] < 80, lim = v => Math.max(-900, Math.min(900, v));
+      p.vx = fresh ? lim((b[1] - a[1]) / dt) : 0; p.vy = fresh ? lim((a[2] - b[2]) / dt) : 0; p.hard = false; petState(p, 'fall', 0); wakeZoo();
+    };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  });
+  return p;
+}
+// 설정과 잠금 상태에 맞춰 동물을 넣고 뺌
+function syncZoo() {
+  const want = S && petSet.on ? petSet.who : [];
+  pets = pets.filter(p => want.includes(p.kind) || p.el.remove());
+  for (const k of want) if (!pets.some(p => p.kind === k)) { const p = makePet(k); pets.push(p); $('zoo').append(p.el); }
+  const b = document.querySelector('[data-k=pet]'); if (b) b.classList.toggle('on', petSet.on);
+  wakeZoo();
+}
+function setPets(v) { petSet = v; try { localStorage.setItem(PETS, JSON.stringify(v)); } catch {} syncZoo(); petMenu(); }
+function petMenu() {
+  const box = $('petmenu'), k = document.activeElement?.dataset?.k; box.classList.toggle('off', !petSet.on);
+  box.replaceChildren(h('button', { class: 'onoff', role: 'switch', 'data-k': 'pet-on', 'aria-checked': String(petSet.on), onclick: () => setPets({ on: !petSet.on, who: petSet.on || petSet.who.length ? petSet.who : Object.keys(ANIMALS) }) }, '시메지', h('i')),
+    ...Object.entries(ANIMALS).map(([id, [name]]) => h('button', { class: 'who', role: 'checkbox', 'data-k': 'pet-' + id, 'aria-checked': String(petSet.who.includes(id)), onclick: () => {
+      const has = petSet.who.includes(id), who = Object.keys(ANIMALS).filter(x => x === id ? !has : petSet.who.includes(x));
+      setPets({ on: has ? petSet.on && who.length > 0 : true, who }); // 꺼진 상태에서 동물을 고르면 켜짐
+    } }, h('i', { html: petSvg(id, 'idle') }), name)));
+  if (k) box.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus();
+}
+$('petmenu').addEventListener('toggle', e => { if (e.newState === 'open') { petMenu(); underButton($('petmenu'), 'pet'); } });
+addEventListener('storage', e => { if (e.key === PETS) { petSet = readPets(e.newValue); syncZoo(); if ($('petmenu').matches(':popover-open')) petMenu(); } });
+
 const HELP = [
-  ['할 일', [['누르기', '제목, 티켓번호, 링크, 메모 수정'], ['우클릭', '긴급 표시, 다시 하면 해제'], ['끌기', '순서나 카테고리 변경, 고정 할 일로 이동'], ['달력 날짜로 끌기', '그 날짜로 복사'], ['마우스 올리기', 'x로 삭제, 링크가 있으면 링크로 이동']]],
-  ['입력할 때', [['Enter', '저장'], ['다른 곳 누르기', '저장하고 닫기'], ['Esc', '저장하지 않고 닫기']]],
-  ['카테고리 이름', [['누르기', '이름, 색상 수정과 삭제'], ['끌기', '카테고리 순서 변경'], ['오른쪽 화살표', '접기, 펼치기'], ['달력 날짜로 끌기', '그 카테고리의 할 일을 한꺼번에 복사']]],
-  ['달력', [['숫자 / 체크', '남은 할 일 개수 / 모두 완료'], ['끄는 중 화살표에 머물기', '다른 달로 넘기기']]],
-  ['핀보드', [['메모 누르기', '크게 보고 수정'], ['링크 누르기', '새 탭으로 열기, 여러 개면 골라서 열기'], ['링크 우클릭', '수정, 삭제'], ['끌기', '원하는 위치로 이동']]]
+  ['할 일', [['누르기', '제목, 티켓번호, 링크, 메모 수정'], ['우클릭', '긴급 표시, 다시 하면 해제'], ['마우스 올리기', '복사, 삭제, 링크가 있으면 링크로 이동'], ['끌기', '순서나 카테고리 변경'], ['달력 날짜로 끌기', '그 날짜로 복사']]],
+  ['입력할 때', [['Enter', '저장'], ['다른 곳 누르기', '저장하고 닫기'], ['Esc', '저장하지 않고 닫기'], ['모두 지우기', '취소하고 원래대로']]],
+  ['티켓번호', [['TA 글자 누르기', 'TA와 TX 바꾸기'], ['[TA-1234] 할 일', '이렇게 붙여넣으면 번호가 라벨로 분리'], ['복사 버튼', '[TA-1234] 할 일 모양으로 복사']]],
+  ['고정 할 일', [['고정 박스', '날짜가 바뀌어도 계속 보이는 할 일'], ['박스 사이로 끌기', '기본 할 일과 고정 할 일 서로 이동']]],
+  ['카테고리', [['이름 누르기', '이름, 색상 수정과 삭제'], ['이름 끌기', '카테고리 순서 변경'], ['달력 날짜로 끌기', '할 일을 한꺼번에 복사, 미완료만 또는 전체'], ['오른쪽 화살표', '접기, 펼치기']]],
+  ['달력', [['숫자 / 체크', '남은 할 일 개수 / 모두 완료'], ['끄는 중 화살표에 머물기', '다른 달로 넘기기'], ['지난 미완료 가져오기', '못 끝낸 지난 할 일을 오늘로 이동']]],
+  ['핀보드', [['+ 메모', '메모지 붙이기, 누르면 크게 보고 수정'], ['+ 링크', '바로가기 붙이기, 주소 여러 개도 가능'], ['링크 누르기', '새 탭으로 열기, 여러 개면 골라서 열기'], ['링크 우클릭', '수정, 삭제'], ['끌기', '원하는 위치로 이동, 겹치기 가능']]],
+  ['메모보드', [['입력', '자유 메모, 멈추면 자동 저장']]],
+  ['저장과 보안', [['파일에 자동 저장하기', '내 PC의 파일에도 저장 (Chrome, Edge)'], ['백업 및 설정', '백업, 복원, 할 일 가져오기, 이미지, 비밀번호'], ['잠그기', '비밀번호를 넣어야 다시 열림']]],
+  ['화면', [['해, 달, 눈 아이콘', '라이트, 다크, 블루라이트 차단 선택'], ['발바닥 아이콘', '시메지 켜기, 끄기와 동물 선택'], ['시메지', '누르면 폴짝, 끌면 집어 던지기, 할 일을 끝내면 기뻐함']]]
 ];
 function helpDialog() {
   dialog('사용법', h('div', { class: 'guide' }, HELP.map(([name, rows]) => h('section', {}, h('h4', {}, name), h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))))),
     h('div', { class: 'acts' }, h('span', { class: 'gap' }), h('button', { class: 'btn main', onclick: close }, '닫기')));
+  $('dlg').classList.add('wide');
 }
 function settingsDialog() {
   dialog('백업 및 설정', h('div', { class: 'stack' },
